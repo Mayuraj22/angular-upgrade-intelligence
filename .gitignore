@@ -1,0 +1,27 @@
+# Rails
+rails-api/log/
+rails-api/tmp/
+rails-api/.env
+rails-api/config/master.key
+
+# Python
+python-analysis/__pycache__/
+python-analysis/.venv/
+python-analysis/*.pyc
+
+# Angular
+angular-frontend/node_modules/
+angular-frontend/dist/
+angular-frontend/.angular/
+
+# General
+.DS_Store
+*.log
+.env
+
+# Python (nested)
+__pycache__/
+.pytest_cache/
+*.egg-info/
+
+node_modules/
