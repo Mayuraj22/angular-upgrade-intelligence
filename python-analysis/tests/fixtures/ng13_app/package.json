@@ -1,0 +1,16 @@
+{
+  "name": "ng13-app",
+  "dependencies": {
+    "@angular/core": "~13.3.0",
+    "@angular/common": "~13.3.0",
+    "@angular/material": "^13.3.0",
+    "rxjs": "~6.6.0",
+    "zone.js": "~0.11.4"
+  },
+  "devDependencies": {
+    "@angular/cli": "~13.3.0",
+    "typescript": "~4.4.3",
+    "tslint": "~6.1.0",
+    "protractor": "~7.0.0"
+  }
+}

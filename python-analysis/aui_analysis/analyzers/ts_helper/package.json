@@ -1,0 +1,6 @@
+{
+  "name": "aui-ts-helper",
+  "private": true,
+  "type": "module",
+  "dependencies": { "typescript": "~5.6.0" }
+}
