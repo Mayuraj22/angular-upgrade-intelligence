@@ -28,3 +28,6 @@ node_modules/
 
 # Local AI assistant instructions
 CLAUDE.md
+
+# Local Claude Code tooling (launch configs, local settings)
+.claude/
