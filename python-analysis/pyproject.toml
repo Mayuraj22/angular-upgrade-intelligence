@@ -2,7 +2,11 @@
 name = "aui-analysis"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["fastapi>=0.115", "uvicorn[standard]>=0.30", "pydantic>=2.0", "python-multipart>=0.0.9"]
+dependencies = ["fastapi>=0.115", "uvicorn[standard]>=0.30", "pydantic>=2.0", "python-multipart>=0.0.9",
+                "anthropic>=2.14", "google-genai>=3.6", "fastembed>=0.9", "numpy>=2.0"]
+
+[tool.setuptools.package-data]
+"aui_analysis.rag" = ["corpus/*.md"]
 
 [project.optional-dependencies]
 dev = ["pytest", "httpx>=0.27"]
