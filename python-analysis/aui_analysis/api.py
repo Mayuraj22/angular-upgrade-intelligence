@@ -1,9 +1,9 @@
 """Thin HTTP wrapper around the deterministic analyzer.
 
-Exposes a single endpoint the frontend calls. Owns nothing analytical itself —
-just: accept a repo reference, materialize it into a local path (shallow git
-clone for a URL, pass-through for an already-local path), call analyze_repo(),
-clean up, return JSON. No auth, no persistence, no job queue — that's rails-api's
+/analyze and /analyze-zip own nothing analytical themselves - they materialize
+the repo into a temp dir (shallow clone or zip extract), call analyze_repo(),
+clean up, return JSON. /explain asks the RAG explainer about one finding the
+user clicked on. No auth, no persistence, no job queue — that's rails-api's
 job later. This is the Phase-0 demo slice only.
 """
 from __future__ import annotations
@@ -11,7 +11,9 @@ from __future__ import annotations
 import re
 import subprocess
 import tempfile
+import threading
 import zipfile
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, UploadFile
@@ -19,13 +21,25 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .analyzers import analyze_repo
+from .rag.explain import Explainer
+from .rag.llm import LLMError, generator_from_env
+from .rag.retrieve import Retriever, fastembed_embedder
 
-app = FastAPI(title="AUI Analysis API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Load the embedding model in the background so the first "Why is this
+    # risky?" click doesn't pay for it, without delaying server startup.
+    threading.Thread(target=get_explainer, daemon=True).start()
+    yield
 
-# Local-dev only: the Angular dev server's origin. Tighten before any real deploy.
+
+app = FastAPI(title="AUI Analysis API", version="0.1.0", lifespan=lifespan)
+
+# Local-dev only: any localhost port, so the dev server can move off 4200.
+# Tighten to the real frontend origin before any deploy.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:4200"],
+    allow_origin_regex=r"http://localhost:\d+",
     allow_methods=["POST"],
     allow_headers=["*"],
 )
@@ -108,6 +122,61 @@ async def analyze_zip(file: UploadFile, target_major: int = Form(..., ge=2, le=4
             raise HTTPException(status_code=422, detail=str(e)) from e
 
     return AnalyzeResponse(repo_url=file.filename, result=result)
+
+
+class ExplainFinding(BaseModel):
+    rule_id: str
+    title: str
+    severity: str
+    snippet: str = Field(..., max_length=500)
+    introduced_in: int
+
+
+class ExplainRequest(BaseModel):
+    finding: ExplainFinding
+    target_major: int = Field(..., ge=2, le=40)
+
+
+# Warmed in the background at startup (see lifespan). The lock stops a click
+# that arrives mid-warm-up from loading the model a second time.
+_explainer: Explainer | None = None
+_explainer_lock = threading.Lock()
+# Same rule + same line + same target always gets the same answer, so repeat
+# clicks don't cost another LLM call. Bounded so it can't grow forever.
+_explain_cache: dict[tuple, dict] = {}
+_EXPLAIN_CACHE_MAX = 500
+
+
+def get_explainer() -> Explainer | None:
+    """None when no LLM provider key is configured."""
+    global _explainer
+    with _explainer_lock:
+        if _explainer is None:
+            generate = generator_from_env()
+            if generate is None:
+                return None
+            _explainer = Explainer(Retriever(fastembed_embedder()), generate)
+    return _explainer
+
+
+@app.post("/explain")
+def explain(req: ExplainRequest) -> dict:
+    key = (req.finding.rule_id, req.finding.snippet, req.target_major)
+    if key in _explain_cache:
+        return _explain_cache[key]
+    explainer = get_explainer()
+    if explainer is None:
+        raise HTTPException(status_code=503, detail="AI explanations are not configured on this server.")
+
+    try:
+        result = explainer.explain(req.finding.model_dump(), req.target_major).to_dict()
+    except LLMError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message) from e
+
+    if len(_explain_cache) >= _EXPLAIN_CACHE_MAX:
+        _explain_cache.pop(next(iter(_explain_cache)))
+    _explain_cache[key] = result
+    return result
 
 
 @app.get("/health")

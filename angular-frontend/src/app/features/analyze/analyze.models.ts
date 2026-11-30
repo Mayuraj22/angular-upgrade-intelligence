@@ -85,6 +85,19 @@ export interface AnalysisResult {
   diffs: DiffSuggestion[];
 }
 
+export interface Citation {
+  id: string;
+  title: string;
+  source: string;
+}
+
+export interface Explanation {
+  grounded: boolean;
+  explanation: string;
+  migration_hint: string;
+  citations: Citation[];
+}
+
 export interface AnalyzeResponse {
   repo_url: string;
   result: AnalysisResult;

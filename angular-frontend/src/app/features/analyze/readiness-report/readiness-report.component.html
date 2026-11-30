@@ -62,39 +62,24 @@
     </section>
   }
 
-  @if (findingsBySeverity().breaking.length) {
-    <section class="panel">
-      <h3>Breaking changes ({{ findingsBySeverity().breaking.length }})</h3>
-      <ul class="finding-list">
-        @for (f of findingsBySeverity().breaking; track f.file + f.line + f.rule_id) {
-          <li>
-            <div class="finding-title">{{ f.title }}</div>
-            <div class="finding-loc">{{ f.file }}:{{ f.line }}</div>
-            <code class="finding-snippet">{{ f.snippet }}</code>
-            <a class="finding-source" [href]="f.source" target="_blank" rel="noopener">docs</a>
-          </li>
-        }
-      </ul>
-    </section>
-  }
-
-  @if (findingsBySeverity().deprecated.length) {
-    <section class="panel">
-      <h3>Deprecated usages ({{ findingsBySeverity().deprecated.length }})</h3>
-      <ul class="finding-list">
-        @for (f of findingsBySeverity().deprecated; track f.file + f.line + f.rule_id) {
-          <li>
-            <div class="finding-title">{{ f.title }}</div>
-            <div class="finding-loc">{{ f.file }}:{{ f.line }}</div>
-            <code class="finding-snippet">{{ f.snippet }}</code>
-            @if (f.codemod) {
-              <span class="codemod">fix: <code>{{ f.codemod }}</code></span>
-            }
-            <a class="finding-source" [href]="f.source" target="_blank" rel="noopener">docs</a>
-          </li>
-        }
-      </ul>
-    </section>
+  @for (severity of severities; track severity) {
+    @if (groupsBySeverity()[severity].length) {
+      <section class="panel">
+        <h3>
+          {{ severity === 'breaking' ? 'Breaking changes' : 'Deprecated usages' }}
+          <span class="panel-count">
+            {{ groupsBySeverity()[severity].length }}
+            {{ groupsBySeverity()[severity].length === 1 ? 'issue' : 'issues' }} &middot;
+            {{ findingCount(severity) }} {{ findingCount(severity) === 1 ? 'occurrence' : 'occurrences' }}
+          </span>
+        </h3>
+        <ul class="rule-list">
+          @for (g of groupsBySeverity()[severity]; track g.ruleId) {
+            <ng-container *ngTemplateOutlet="ruleCard; context: { $implicit: g, severity }" />
+          }
+        </ul>
+      </section>
+    }
   }
 
   @if (!result().findings.length && !result().dependency_issues.length) {
@@ -103,3 +88,79 @@
     </p>
   }
 </section>
+
+<ng-template #ruleCard let-g let-severity="severity">
+  <li class="rule-card" [class]="'sev-' + severity">
+    <div class="rule-header">
+      <div>
+        <div class="rule-title">{{ g.title }}</div>
+        <div class="rule-meta">
+          {{ g.count }} {{ g.count === 1 ? 'occurrence' : 'occurrences' }} in
+          {{ g.files.length }} {{ g.files.length === 1 ? 'file' : 'files' }} &middot; affects v{{ g.introducedIn }}+
+        </div>
+      </div>
+      <span class="count-badge">{{ g.count }}</span>
+    </div>
+
+    @if (g.codemod) {
+      <div class="codemod">Automated fix: <code>{{ g.codemod }}</code></div>
+    }
+
+    <div class="rule-actions">
+      @let state = explanations()[g.ruleId];
+      @if (!state || state.status === 'error') {
+        <button type="button" class="explain-btn" (click)="explain(g)">
+          {{ state ? 'Retry' : 'Why is this risky?' }}
+        </button>
+      }
+      <a class="finding-source" [href]="g.source" target="_blank" rel="noopener">Official docs &nearr;</a>
+    </div>
+
+    @switch (state?.status) {
+      @case ('loading') {
+        <p class="explain-loading">Reading the docs for this issue&hellip;</p>
+      }
+      @case ('error') {
+        <p class="explain-error">{{ state?.message }}</p>
+      }
+      @case ('done') {
+        @let data = state!.data!;
+        @if (data.grounded) {
+          <div class="explanation">
+            <p>{{ data.explanation }}</p>
+            @if (data.migration_hint) {
+              <p class="hint"><strong>How to fix:</strong> {{ data.migration_hint }}</p>
+            }
+            <p class="citations">
+              Sources:
+              @for (c of data.citations; track c.id) {
+                <a [href]="c.source" target="_blank" rel="noopener">{{ c.title }}</a>
+              }
+            </p>
+            <p class="ai-note">AI-generated from the cited docs, based on the first occurrence. Verify before acting.</p>
+          </div>
+        } @else {
+          <p class="explain-error">
+            No explanation could be backed by the docs we have for this rule. Use the docs link above.
+          </p>
+        }
+      }
+    }
+
+    <details class="locations" [open]="g.count <= 3">
+      <summary>Locations ({{ g.count }})</summary>
+      @for (fileGroup of g.files; track fileGroup.file) {
+        <div class="loc-file">
+          {{ fileGroup.file }}
+          <span class="loc-file-count">{{ fileGroup.findings.length }}</span>
+        </div>
+        @for (f of fileGroup.findings; track $index) {
+          <div class="loc-row">
+            <span class="loc-line">L{{ f.line }}</span>
+            <code class="loc-snippet">{{ f.snippet }}</code>
+          </div>
+        }
+      }
+    </details>
+  </li>
+</ng-template>
