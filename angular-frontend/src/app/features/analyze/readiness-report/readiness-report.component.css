@@ -1,0 +1,130 @@
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  background: #11131a;
+  border: 1px solid #262a35;
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+}
+
+.score-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 3px solid currentColor;
+}
+
+.score-value { font-size: 1.8rem; font-weight: 700; line-height: 1; }
+.score-label { font-size: 0.6rem; letter-spacing: 0.05em; margin-top: 0.25rem; }
+
+.level-low { color: #4ade80; }
+.level-medium { color: #facc15; }
+.level-high { color: #f87171; }
+
+.summary-meta p { margin: 0.2rem 0; color: #c7cad1; }
+.summary-meta .versions { font-size: 0.85rem; color: #8b8f99; }
+.summary-meta .notes { font-size: 0.8rem; color: #facc15; }
+
+.out-of-scope-pill {
+  margin-left: 0.5rem;
+  font-size: 0.7rem;
+  background: #3a2a0a;
+  color: #facc15;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+}
+
+.breakdown {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.75rem;
+}
+
+.stat {
+  background: #11131a;
+  border: 1px solid #262a35;
+  border-radius: 10px;
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.stat-value { display: block; font-size: 1.4rem; font-weight: 700; }
+.stat-label { font-size: 0.7rem; color: #8b8f99; }
+
+.panel {
+  background: #11131a;
+  border: 1px solid #262a35;
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+}
+
+.panel h3 { margin: 0 0 0.75rem; font-size: 0.95rem; color: #e4e6eb; }
+
+.issue-list, .finding-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.issue-list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  font-size: 0.85rem;
+  border-left: 3px solid #333;
+  padding-left: 0.6rem;
+}
+.issue-list li.sev-blocker { border-color: #f87171; }
+.issue-list li.sev-warning { border-color: #facc15; }
+.issue-list li.sev-info { border-color: #60a5fa; }
+
+.sev-pill {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  color: #8b8f99;
+}
+.pkg { font-weight: 600; color: #e4e6eb; }
+.msg { color: #c7cad1; }
+
+.finding-list li {
+  border-left: 3px solid #444;
+  padding-left: 0.6rem;
+}
+
+.finding-title { font-size: 0.9rem; color: #e4e6eb; font-weight: 600; }
+.finding-loc { font-size: 0.75rem; color: #8b8f99; margin: 0.1rem 0; }
+.finding-snippet {
+  display: block;
+  background: #000;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: #a5f3fc;
+  overflow-x: auto;
+  margin: 0.25rem 0;
+}
+.codemod { font-size: 0.75rem; color: #4ade80; margin-right: 0.75rem; }
+.finding-source { font-size: 0.75rem; color: #60a5fa; text-decoration: none; }
+.finding-source:hover { text-decoration: underline; }
+
+.empty-state {
+  text-align: center;
+  color: #8b8f99;
+  padding: 2rem;
+}

@@ -1,0 +1,84 @@
+<section class="diff-review">
+  @if (!diffs().length) {
+    <p class="empty-state">No findings to review for this target version.</p>
+  } @else {
+    <p class="diff-summary">
+      <span class="summary-auto">{{ autoFixableCount() }} automatically fixable</span>
+      &middot;
+      <span class="summary-manual">{{ manualCount() }} need manual review</span>
+    </p>
+    @if (!autoFixableCount()) {
+      <p class="diff-summary-note">
+        None of this repo's findings match the handful of patterns we can
+        safely rewrite mechanically (<code>TestBed.get()</code>,
+        <code>ModuleWithProviders</code>, simple <code>.toPromise()</code>
+        chains) &mdash; every one here needs a human judgment call or
+        Angular's own migration schematic instead.
+      </p>
+    }
+  }
+
+  @for (d of sortedDiffs(); track keyOf(d)) {
+    <div class="diff-card" [class.state-accepted]="stateOf(d) === 'accepted'"
+         [class.state-rejected]="stateOf(d) === 'rejected'">
+      <div class="diff-header">
+        <span class="rule-id">{{ d.rule_id }}</span>
+        <span class="loc">{{ d.file }}:{{ d.line }}</span>
+        @if (d.auto_fixable) {
+          <span class="auto-pill">auto-fixable</span>
+        } @else {
+          <span class="manual-pill">manual review</span>
+        }
+      </div>
+
+      @if (d.auto_fixable) {
+        <div class="diff-code">
+          <table class="diff-table">
+            <tbody>
+              @for (row of rowsOf(d); track $index) {
+                <tr class="diff-row" [class.diff-add]="row.kind === 'add'" [class.diff-del]="row.kind === 'del'">
+                  <td class="ln ln-old">{{ row.oldNo ?? '' }}</td>
+                  <td class="ln ln-new">{{ row.newNo ?? '' }}</td>
+                  <td class="marker">{{ row.kind === 'add' ? '+' : row.kind === 'del' ? '-' : '' }}</td>
+                  <td class="code"><code>{{ row.text }}</code></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="diff-code">
+          <table class="diff-table">
+            <tbody>
+              @for (line of beforeLines(d); track $index) {
+                <tr class="diff-row diff-del">
+                  <td class="ln ln-old">{{ d.line + $index }}</td>
+                  <td class="ln ln-new"></td>
+                  <td class="marker">-</td>
+                  <td class="code"><code>{{ line }}</code></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (d.note) {
+        <p class="diff-note">{{ d.note }}</p>
+      }
+
+      @if (d.auto_fixable) {
+        <div class="diff-actions">
+          @if (stateOf(d) === 'pending') {
+            <button class="accept" (click)="accept(d)">Accept</button>
+            <button class="reject" (click)="reject(d)">Reject</button>
+          } @else {
+            <span class="decision-label">{{ stateOf(d) === 'accepted' ? 'Accepted' : 'Rejected' }}</span>
+          }
+        </div>
+      } @else {
+        <a class="doc-link" [href]="d.source" target="_blank" rel="noopener">View migration docs</a>
+      }
+    </div>
+  }
+</section>

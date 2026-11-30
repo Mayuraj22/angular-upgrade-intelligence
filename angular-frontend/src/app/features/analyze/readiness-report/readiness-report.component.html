@@ -1,0 +1,105 @@
+<section class="report">
+  <header class="summary">
+    <div class="score-badge" [class]="'level-' + result().risk.level">
+      <span class="score-value">{{ riskPercent() }}</span>
+      <span class="score-label">{{ result().risk.level | uppercase }} RISK</span>
+    </div>
+
+    <div class="summary-meta">
+      <p>
+        <strong>Angular {{ result().current_major }}</strong> &rarr;
+        <strong>{{ result().target_major }}</strong>
+        @if (!result().in_mvp_scope) {
+          <span class="out-of-scope-pill">outside MVP scope</span>
+        }
+      </p>
+      <p class="versions">
+        TypeScript {{ result().versions.typescript || 'unknown' }} &middot;
+        RxJS {{ result().versions.rxjs || 'unknown' }} &middot;
+        CLI {{ result().versions.angular_cli || 'unknown' }}
+      </p>
+      @for (n of result().versions.notes; track n) {
+        <p class="notes">{{ n }}</p>
+      }
+    </div>
+  </header>
+
+  <div class="breakdown">
+    <div class="stat">
+      <span class="stat-value">{{ result().risk.breakdown.breaking_findings }}</span>
+      <span class="stat-label">Breaking changes</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value">{{ result().risk.breakdown.deprecated_findings }}</span>
+      <span class="stat-label">Deprecated usages</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value">{{ result().risk.breakdown.dependency_blockers }}</span>
+      <span class="stat-label">Dependency blockers</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value">{{ result().risk.breakdown.dependency_warnings }}</span>
+      <span class="stat-label">Dependency warnings</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value">{{ result().risk.breakdown.major_version_jumps }}</span>
+      <span class="stat-label">Major version jumps</span>
+    </div>
+  </div>
+
+  @if (result().dependency_issues.length) {
+    <section class="panel">
+      <h3>Dependency issues</h3>
+      <ul class="issue-list">
+        @for (d of dependencyIssuesSorted(); track d.package) {
+          <li [class]="'sev-' + d.severity">
+            <span class="sev-pill">{{ d.severity }}</span>
+            <span class="pkg">{{ d.package }}</span>
+            <span class="msg">{{ d.message }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (findingsBySeverity().breaking.length) {
+    <section class="panel">
+      <h3>Breaking changes ({{ findingsBySeverity().breaking.length }})</h3>
+      <ul class="finding-list">
+        @for (f of findingsBySeverity().breaking; track f.file + f.line + f.rule_id) {
+          <li>
+            <div class="finding-title">{{ f.title }}</div>
+            <div class="finding-loc">{{ f.file }}:{{ f.line }}</div>
+            <code class="finding-snippet">{{ f.snippet }}</code>
+            <a class="finding-source" [href]="f.source" target="_blank" rel="noopener">docs</a>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (findingsBySeverity().deprecated.length) {
+    <section class="panel">
+      <h3>Deprecated usages ({{ findingsBySeverity().deprecated.length }})</h3>
+      <ul class="finding-list">
+        @for (f of findingsBySeverity().deprecated; track f.file + f.line + f.rule_id) {
+          <li>
+            <div class="finding-title">{{ f.title }}</div>
+            <div class="finding-loc">{{ f.file }}:{{ f.line }}</div>
+            <code class="finding-snippet">{{ f.snippet }}</code>
+            @if (f.codemod) {
+              <span class="codemod">fix: <code>{{ f.codemod }}</code></span>
+            }
+            <a class="finding-source" [href]="f.source" target="_blank" rel="noopener">docs</a>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (!result().findings.length && !result().dependency_issues.length) {
+    <p class="empty-state">
+      No deprecated APIs or dependency issues detected for this target version.
+    </p>
+  }
+</section>

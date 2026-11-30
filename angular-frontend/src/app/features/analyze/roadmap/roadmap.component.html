@@ -1,0 +1,25 @@
+<section class="roadmap">
+  @if (!steps().length) {
+    <p class="empty-state">No migration steps needed for this target version.</p>
+  }
+
+  @for (step of steps(); track step.id) {
+    <div class="step" [class]="'kind-' + step.kind">
+      <div class="step-order">{{ step.order }}</div>
+      <div class="step-body">
+        <div class="step-header">
+          <span class="kind-pill">{{ step.kind }}</span>
+          <h4>{{ step.title }}</h4>
+          <span class="effort-pill" [class]="'effort-' + step.effort">{{ step.effort }} effort</span>
+        </div>
+        <p class="step-meta">
+          {{ step.occurrence_count }} occurrence{{ step.occurrence_count === 1 ? '' : 's' }}
+          across {{ step.file_count }} file{{ step.file_count === 1 ? '' : 's' }}
+        </p>
+        @if (step.codemod) {
+          <code class="step-codemod">{{ step.codemod }}</code>
+        }
+      </div>
+    </div>
+  }
+</section>

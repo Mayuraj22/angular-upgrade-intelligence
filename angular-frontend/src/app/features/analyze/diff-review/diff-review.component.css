@@ -1,0 +1,149 @@
+.diff-review {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.diff-summary {
+  font-size: 0.85rem;
+  color: #c7cad1;
+  margin: 0;
+}
+.summary-auto { color: #4ade80; font-weight: 600; }
+.summary-manual { color: #8b8f99; }
+
+.diff-summary-note {
+  font-size: 0.78rem;
+  color: #8b8f99;
+  margin: 0.3rem 0 0.5rem;
+}
+
+.diff-card {
+  background: #11131a;
+  border: 1px solid #262a35;
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+
+.diff-card.state-accepted { border-color: #2f6b45; }
+.diff-card.state-rejected { opacity: 0.55; }
+
+.diff-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+
+.rule-id { font-weight: 600; color: #e4e6eb; font-size: 0.85rem; }
+.loc { font-size: 0.75rem; color: #8b8f99; }
+
+.auto-pill, .manual-pill {
+  margin-left: auto;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}
+.auto-pill { background: #0f2a18; color: #4ade80; }
+.manual-pill { background: #1c1f29; color: #8b8f99; }
+
+/* GitHub-style unified diff */
+.diff-code {
+  margin: 0.4rem 0;
+  border: 1px solid #262a35;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0d0f14;
+}
+
+.diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 0.8rem;
+}
+
+.diff-row td {
+  padding: 0 0.4rem;
+  vertical-align: top;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ln {
+  width: 2.5rem;
+  min-width: 2.5rem;
+  text-align: right;
+  color: #545d6e;
+  user-select: none;
+  padding-right: 0.5rem !important;
+}
+
+.marker {
+  width: 1.2rem;
+  min-width: 1.2rem;
+  text-align: center;
+  user-select: none;
+  color: #545d6e;
+}
+
+.code {
+  width: 100%;
+  color: #c7cad1;
+}
+
+.code code {
+  background: transparent;
+  padding: 0;
+  font: inherit;
+}
+
+.diff-row.diff-add { background: #0a2e1a; }
+.diff-row.diff-add .marker { color: #4ade80; }
+.diff-row.diff-add .code { color: #bbf7d0; }
+
+.diff-row.diff-del { background: #3a0d12; }
+.diff-row.diff-del .marker { color: #f87171; }
+.diff-row.diff-del .code { color: #fecaca; }
+
+.diff-note {
+  font-size: 0.78rem;
+  color: #8b8f99;
+  margin: 0.5rem 0 0;
+}
+
+.diff-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.diff-actions button {
+  border: none;
+  border-radius: 6px;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+.accept { background: #166534; color: #dcfce7; }
+.reject { background: #333744; color: #e4e6eb; }
+
+.decision-label {
+  font-size: 0.8rem;
+  color: #8b8f99;
+  font-style: italic;
+}
+
+.doc-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  color: #60a5fa;
+  text-decoration: none;
+}
+.doc-link:hover { text-decoration: underline; }
+
+.empty-state { text-align: center; color: #8b8f99; padding: 2rem; }

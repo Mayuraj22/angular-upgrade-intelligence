@@ -1,0 +1,112 @@
+<main class="page">
+  <header class="hero">
+    <h1>Angular Upgrade Intelligence</h1>
+    <p class="subtitle">
+      Point this at a public Angular repo (or upload a zip) and get a
+      risk-scored upgrade readiness report &mdash; deprecated APIs, breaking
+      changes, and dependency blockers, grounded with doc citations.
+    </p>
+  </header>
+
+  <div class="mode-toggle">
+    <button [class.active]="inputMode() === 'url'" (click)="inputMode.set('url')">
+      GitHub URL
+    </button>
+    <button [class.active]="inputMode() === 'zip'" (click)="inputMode.set('zip')">
+      Upload zip
+    </button>
+  </div>
+
+  <form class="analyze-form" (ngSubmit)="runAnalysis()">
+    @if (inputMode() === 'url') {
+      <label>
+        Repo URL
+        <input
+          type="text"
+          name="repoUrl"
+          placeholder="https://github.com/org/repo"
+          [ngModel]="repoUrl()"
+          (ngModelChange)="repoUrl.set($event)"
+        />
+      </label>
+    } @else {
+      <label>
+        Repo zip file
+        <input type="file" accept=".zip" (change)="onFileSelected($event)" />
+      </label>
+    }
+
+    <label>
+      Target Angular version
+      <select
+        name="targetMajor"
+        [ngModel]="targetMajor()"
+        (ngModelChange)="targetMajor.set($event)"
+      >
+        @for (v of targetOptions; track v) {
+          <option [value]="v">v{{ v }}</option>
+        }
+      </select>
+    </label>
+
+    <button type="submit" [disabled]="state() === 'loading'">
+      @if (state() === 'loading') {
+        Analyzing&hellip;
+      } @else {
+        Analyze
+      }
+    </button>
+  </form>
+
+  @if (state() === 'loading') {
+    <p class="progress-text">{{ progressMessage() }}</p>
+  }
+
+  @if (state() === 'error') {
+    <p class="error-banner">{{ errorMessage() }}</p>
+  }
+
+  @if (state() === 'success' && result()) {
+    <nav class="tabs">
+      <button [class.active]="activeTab() === 'report'" (click)="activeTab.set('report')">
+        Readiness Report
+      </button>
+      <button [class.active]="activeTab() === 'roadmap'" (click)="activeTab.set('roadmap')">
+        Roadmap ({{ result()!.roadmap.length }})
+      </button>
+      <button [class.active]="activeTab() === 'diffs'" (click)="activeTab.set('diffs')">
+        Diff Review ({{ result()!.diffs.length }})
+      </button>
+    </nav>
+
+    @switch (activeTab()) {
+      @case ('report') {
+        <app-readiness-report [result]="result()!" />
+      }
+      @case ('roadmap') {
+        <app-roadmap [steps]="result()!.roadmap" />
+      }
+      @case ('diffs') {
+        <app-diff-review [diffs]="result()!.diffs" />
+      }
+    }
+  }
+
+  @if (history().length) {
+    <section class="history">
+      <h3>Recent analyses</h3>
+      <ul>
+        @for (entry of history(); track entry.id) {
+          <li>
+            <button class="history-item" (click)="viewHistoryEntry(entry)">
+              <span class="history-label">{{ entry.label }}</span>
+              <span class="history-meta">
+                v{{ entry.targetMajor }} &middot; score {{ entry.score }} ({{ entry.level }})
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</main>
