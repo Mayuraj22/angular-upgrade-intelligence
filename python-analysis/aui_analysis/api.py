@@ -24,6 +24,9 @@ from .analyzers import analyze_repo
 from .rag.explain import Explainer
 from .rag.llm import LLMError, generator_from_env
 from .rag.retrieve import Retriever, fastembed_embedder
+from .sandbox.jobs import VerifyJobs
+from .sandbox.runners import open_sandbox
+from .sandbox.verify import verify_changes
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -40,7 +43,7 @@ app = FastAPI(title="AUI Analysis API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"http://localhost:\d+",
-    allow_methods=["POST"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -66,7 +69,7 @@ def _clone_shallow(repo_url: str, dest: Path) -> None:
         capture_output=True, text=True, timeout=120,
     )
     if proc.returncode != 0:
-        raise HTTPException(status_code=422, detail=f"Could not clone repo: {proc.stderr.strip()[:300]}")
+        raise ValueError(f"Could not clone repo: {proc.stderr.strip()[:300]}")
 
 
 def _extract_zip_safely(zip_path: Path, dest: Path) -> Path:
@@ -96,10 +99,10 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
 
     with tempfile.TemporaryDirectory(prefix="aui-clone-") as tmp:
         dest = Path(tmp) / "repo"
-        _clone_shallow(req.repo_url.strip(), dest)
         # Ephemeral by design: the clone is removed when this block exits,
         # regardless of success or failure below.
         try:
+            _clone_shallow(req.repo_url.strip(), dest)
             result = analyze_repo(dest, req.target_major)
         except (FileNotFoundError, ValueError) as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
@@ -177,6 +180,64 @@ def explain(req: ExplainRequest) -> dict:
         _explain_cache.pop(next(iter(_explain_cache)))
     _explain_cache[key] = result
     return result
+
+
+class ApprovedChange(BaseModel):
+    rule_id: str
+    file: str
+    line: int
+
+
+class VerifyRequest(BaseModel):
+    repo_url: str
+    target_major: int = Field(..., ge=2, le=40)
+    approved: list[ApprovedChange] = Field(..., min_length=1, max_length=200)
+
+
+_verify_jobs = VerifyJobs()
+
+
+def _run_verification(repo_url: str, target_major: int, approved: set[tuple], update) -> dict:
+    """Re-clone and re-analyze server-side, then verify only the approved diffs.
+
+    The client says *which* changes were approved, never *what* they are, so a
+    request can't smuggle arbitrary code into the build.
+    """
+    with tempfile.TemporaryDirectory(prefix="aui-verify-") as tmp:
+        repo = Path(tmp) / "repo"
+        _clone_shallow(repo_url, repo)
+        result = analyze_repo(repo, target_major)
+        diffs = [
+            d for d in result["diffs"]
+            if d["auto_fixable"] and (d["rule_id"], d["file"], d["line"]) in approved
+        ]
+        report = verify_changes(
+            repo, diffs,
+            lambda: open_sandbox(repo, result["current_major"]),
+            current_major=result["current_major"],
+            on_progress=lambda r: update(r.to_dict()),
+        )
+        return report.to_dict()
+
+
+@app.post("/verify", status_code=202)
+def start_verify(req: VerifyRequest) -> dict:
+    repo_url = req.repo_url.strip()
+    if not _GIT_URL.match(repo_url):
+        raise HTTPException(status_code=422, detail="Verification needs a public GitHub repo URL.")
+    approved = {(a.rule_id, a.file, a.line) for a in req.approved}
+    job_id = _verify_jobs.submit(
+        lambda update: _run_verification(repo_url, req.target_major, approved, update)
+    )
+    return {"job_id": job_id}
+
+
+@app.get("/verify/{job_id}")
+def get_verify(job_id: str) -> dict:
+    job = _verify_jobs.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Verification job not found (it may have expired).")
+    return job
 
 
 @app.get("/health")
