@@ -147,3 +147,52 @@
 .doc-link:hover { text-decoration: underline; }
 
 .empty-state { text-align: center; color: #8b8f99; padding: 2rem; }
+
+.verify-panel {
+  background: #11131a;
+  border: 1px solid #262a35;
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+.verify-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.verify-head strong { color: #e4e6eb; font-size: 0.95rem; }
+.verify-hint { font-size: 0.8rem; color: #8b8f99; margin: 0.3rem 0 0; }
+.verify-error { font-size: 0.85rem; color: #fca5a5; margin: 0.6rem 0 0; }
+
+.verify-btn {
+  flex-shrink: 0;
+  background: #4f46e5;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.verify-btn:disabled { background: #262a35; color: #8b8f99; cursor: not-allowed; }
+
+.verify-steps { list-style: none; margin: 0.9rem 0 0; padding: 0; font-size: 0.85rem; }
+.verify-steps li { display: flex; gap: 0.6rem; padding: 0.25rem 0; color: #c7cad1; }
+.step-icon { width: 1rem; text-align: center; }
+.step-time { margin-left: auto; color: #8b8f99; font-size: 0.75rem; }
+.step-passed .step-icon { color: #4ade80; }
+.step-failed .step-icon { color: #f87171; }
+.step-running .step-icon { color: #facc15; }
+.step-pending, .step-skipped { color: #545d6e; }
+
+.step-log { margin: 0.2rem 0 0.4rem 1.6rem; font-size: 0.75rem; }
+.step-log summary { cursor: pointer; color: #a5b4fc; }
+.step-log pre {
+  max-height: 16rem;
+  overflow: auto;
+  background: #000;
+  color: #c7cad1;
+  padding: 0.5rem;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+
+.verdict { margin: 0.8rem 0 0; padding: 0.6rem 0.8rem; border-radius: 6px; font-size: 0.85rem; }
+.verdict-good { background: #0f2a18; color: #4ade80; }
+.verdict-bad { background: #2a1111; color: #fca5a5; }
+.verdict-neutral { background: #1c1f29; color: #c7cad1; }

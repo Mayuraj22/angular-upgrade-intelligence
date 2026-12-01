@@ -87,7 +87,11 @@
         <app-roadmap [steps]="result()!.roadmap" />
       }
       @case ('diffs') {
-        <app-diff-review [diffs]="result()!.diffs" />
+        <app-diff-review
+          [diffs]="result()!.diffs"
+          [repoUrl]="resultRepoUrl()"
+          [targetMajor]="result()!.target_major"
+        />
       }
     }
   }

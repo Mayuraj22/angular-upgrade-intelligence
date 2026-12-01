@@ -38,6 +38,8 @@ export class AppComponent {
   state = signal<LoadState>('idle');
   errorMessage = signal<string | null>(null);
   result = signal<AnalysisResult | null>(null);
+  // Only GitHub URL analyses can be verified: ZIP uploads aren't kept server-side.
+  resultRepoUrl = signal<string | null>(null);
   activeTab = signal<Tab>('report');
   progressMessage = signal(PROGRESS_MESSAGES[0]);
 
@@ -74,6 +76,7 @@ export class AppComponent {
     request$.subscribe({
       next: (res) => {
         this.result.set(res.result);
+        this.resultRepoUrl.set(mode === 'url' ? label : null);
         this.state.set('success');
         this.stopProgressCycle();
         this.historyService.add(label, target, res.result);
@@ -90,6 +93,7 @@ export class AppComponent {
 
   viewHistoryEntry(entry: HistoryEntry): void {
     this.result.set(entry.result);
+    this.resultRepoUrl.set(entry.label.startsWith('https://github.com/') ? entry.label : null);
     this.state.set('success');
     this.activeTab.set('report');
   }

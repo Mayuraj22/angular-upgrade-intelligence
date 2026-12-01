@@ -98,6 +98,45 @@ export interface Explanation {
   citations: Citation[];
 }
 
+export type VerifyStepName = 'install' | 'baseline' | 'build' | 'test';
+export type VerifyStepStatus = 'pending' | 'running' | 'passed' | 'failed' | 'skipped';
+export type VerifyVerdict =
+  | 'passed'
+  | 'fixed_build'
+  | 'broke_build'
+  | 'tests_failed'
+  | 'inconclusive'
+  | 'install_failed'
+  | 'nothing_to_apply';
+
+export interface VerifyStep {
+  name: VerifyStepName;
+  status: VerifyStepStatus;
+  seconds: number;
+  log_tail: string;
+}
+
+export interface ChangeRef {
+  rule_id: string;
+  file: string;
+  line: number;
+}
+
+export interface VerifyReport {
+  steps: VerifyStep[];
+  applied: ChangeRef[];
+  skipped: (ChangeRef & { reason: string })[];
+  verdict: VerifyVerdict | null;
+  message: string | null;
+}
+
+export interface VerifyJob {
+  id: string;
+  status: 'queued' | 'running' | 'done' | 'error';
+  report: VerifyReport | null;
+  error: string | null;
+}
+
 export interface AnalyzeResponse {
   repo_url: string;
   result: AnalysisResult;

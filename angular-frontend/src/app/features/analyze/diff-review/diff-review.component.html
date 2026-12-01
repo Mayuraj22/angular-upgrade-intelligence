@@ -18,6 +18,75 @@
     }
   }
 
+  @if (autoFixableCount()) {
+    <div class="verify-panel">
+      <div class="verify-head">
+        <div>
+          <strong>Verify in a sandbox</strong>
+          <p class="verify-hint">
+            Builds and tests your project with the accepted changes in a throwaway container.
+            Nothing is pushed to your repository.
+          </p>
+        </div>
+        <button type="button" class="verify-btn" [disabled]="!canVerify()" (click)="verify()">
+          @if (verifying()) {
+            Verifying&hellip;
+          } @else {
+            Verify {{ acceptedDiffs().length }} accepted {{ acceptedDiffs().length === 1 ? 'change' : 'changes' }}
+          }
+        </button>
+      </div>
+
+      @if (!repoUrl()) {
+        <p class="verify-hint">Verification needs a GitHub URL analysis; uploaded ZIPs aren't kept on the server.</p>
+      } @else if (!acceptedDiffs().length && !verifyJob()) {
+        <p class="verify-hint">Accept at least one automatic fix below to verify it.</p>
+      }
+
+      @if (verifyError()) {
+        <p class="verify-error">{{ verifyError() }}</p>
+      }
+
+      @if (verifyJob(); as job) {
+        @if (job.status === 'queued') {
+          <p class="verify-hint">Waiting for a free sandbox&hellip;</p>
+        }
+        @if (job.status === 'error') {
+          <p class="verify-error">{{ job.error }}</p>
+        }
+        @if (job.report; as report) {
+          @if (report.verdict !== 'nothing_to_apply') {
+            <ol class="verify-steps">
+              @for (step of report.steps; track step.name) {
+                <li [class]="'step-' + step.status">
+                  <span class="step-icon">{{ stepIcons[step.status] }}</span>
+                  <span class="step-name">{{ stepLabels[step.name] }}</span>
+                  @if (step.seconds) {
+                    <span class="step-time">{{ step.seconds }}s</span>
+                  }
+                </li>
+                @if (step.status === 'failed' && step.log_tail) {
+                  <details class="step-log">
+                    <summary>Show output</summary>
+                    <pre>{{ step.log_tail }}</pre>
+                  </details>
+                }
+              }
+            </ol>
+          }
+          @if (report.verdict) {
+            <p class="verdict" [class]="'verdict-' + verdictTone(report.verdict)">{{ report.message }}</p>
+          }
+          @for (group of skippedByReason(report); track group.reason) {
+            <p class="verify-hint">
+              {{ group.count }} {{ group.count === 1 ? 'change' : 'changes' }} not verified: {{ group.reason }}.
+            </p>
+          }
+        }
+      }
+    </div>
+  }
+
   @for (d of sortedDiffs(); track keyOf(d)) {
     <div class="diff-card" [class.state-accepted]="stateOf(d) === 'accepted'"
          [class.state-rejected]="stateOf(d) === 'rejected'">

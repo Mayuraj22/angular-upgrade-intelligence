@@ -1,5 +1,36 @@
-import { Component, computed, input, signal } from '@angular/core';
-import { DiffSuggestion } from '../analyze.models';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { switchMap, takeWhile, timer } from 'rxjs';
+import {
+  DiffSuggestion,
+  VerifyJob,
+  VerifyReport,
+  VerifyStepName,
+  VerifyStepStatus,
+  VerifyVerdict,
+} from '../analyze.models';
+import { AnalysisService } from '../analysis.service';
+
+const POLL_MS = 2000;
+
+const STEP_LABELS: Record<VerifyStepName, string> = {
+  install: 'Install dependencies (install scripts disabled)',
+  baseline: 'Build without the changes',
+  build: 'Build with the changes',
+  test: 'Run unit tests',
+};
+
+const STEP_ICONS: Record<VerifyStepStatus, string> = {
+  pending: '○',
+  running: '◌',
+  passed: '✓',
+  failed: '✗',
+  skipped: '–',
+};
+
+const GOOD_VERDICTS: VerifyVerdict[] = ['passed', 'fixed_build'];
+const BAD_VERDICTS: VerifyVerdict[] = ['broke_build', 'tests_failed', 'install_failed'];
 
 type ReviewState = 'pending' | 'accepted' | 'rejected';
 
@@ -65,7 +96,18 @@ function diffLines(before: string, after: string): DiffRow[] {
   styleUrl: './diff-review.component.css',
 })
 export class DiffReviewComponent {
+  private analysis = inject(AnalysisService);
+  private destroyRef = inject(DestroyRef);
+
   diffs = input.required<DiffSuggestion[]>();
+  repoUrl = input<string | null>(null);
+  targetMajor = input.required<number>();
+
+  verifyJob = signal<VerifyJob | null>(null);
+  verifyError = signal<string | null>(null);
+
+  readonly stepLabels = STEP_LABELS;
+  readonly stepIcons = STEP_ICONS;
 
   autoFixableCount = computed(() => this.diffs().filter((d) => d.auto_fixable).length);
   manualCount = computed(() => this.diffs().length - this.autoFixableCount());
@@ -76,14 +118,58 @@ export class DiffReviewComponent {
     [...this.diffs()].sort((a, b) => Number(b.auto_fixable) - Number(a.auto_fixable)),
   );
 
-  // UI-only review state, keyed by file:line:rule_id. Nothing here is ever
-  // written back to the repo - there's no apply step yet (by design: see
-  // CLAUDE.md's "no code change without human approval, and only to an
-  // isolated branch" rule - that branch/apply flow doesn't exist yet).
+  // Review state, keyed by file:line:rule_id. Accepted changes can be verified
+  // in the sandbox; nothing is ever written back to the user's repo.
   private reviewState = signal<Record<string, ReviewState>>({});
 
   // Memoize per-diff line rows so the LCS diff isn't recomputed every CD cycle.
   private rowsCache = new Map<string, DiffRow[]>();
+
+  acceptedDiffs = computed(() =>
+    this.diffs().filter((d) => d.auto_fixable && this.reviewState()[this.keyOf(d)] === 'accepted'),
+  );
+
+  verifying = computed(() => {
+    const status = this.verifyJob()?.status;
+    return status === 'queued' || status === 'running';
+  });
+
+  canVerify = computed(() => !!this.repoUrl() && this.acceptedDiffs().length > 0 && !this.verifying());
+
+  verify(): void {
+    const approved = this.acceptedDiffs().map(({ rule_id, file, line }) => ({ rule_id, file, line }));
+    this.verifyError.set(null);
+    this.verifyJob.set(null);
+
+    this.analysis
+      .startVerify(this.repoUrl()!, this.targetMajor(), approved)
+      .pipe(
+        switchMap(({ job_id }) => timer(0, POLL_MS).pipe(switchMap(() => this.analysis.getVerifyJob(job_id)))),
+        takeWhile((job) => job.status === 'queued' || job.status === 'running', true),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (job) => this.verifyJob.set(job),
+        error: (err: HttpErrorResponse) =>
+          this.verifyError.set(
+            err.status === 0 ? 'Could not reach the analysis server.' : (err.error?.detail ?? 'Verification failed.'),
+          ),
+      });
+  }
+
+  skippedByReason(report: VerifyReport): { reason: string; count: number }[] {
+    const counts = new Map<string, number>();
+    for (const s of report.skipped) {
+      counts.set(s.reason, (counts.get(s.reason) ?? 0) + 1);
+    }
+    return [...counts].map(([reason, count]) => ({ reason, count }));
+  }
+
+  verdictTone(verdict: VerifyVerdict): 'good' | 'bad' | 'neutral' {
+    if (GOOD_VERDICTS.includes(verdict)) return 'good';
+    if (BAD_VERDICTS.includes(verdict)) return 'bad';
+    return 'neutral';
+  }
 
   keyOf(d: DiffSuggestion): string {
     return `${d.file}:${d.line}:${d.rule_id}`;
