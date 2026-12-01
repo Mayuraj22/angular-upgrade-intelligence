@@ -70,6 +70,13 @@ _FIXERS = {
 }
 
 # Extra steps the diff alone doesn't capture, shown alongside an auto-fix.
+# Minimum Angular major the *rewritten* code needs. A fix listed here can only
+# be built after the upgrade; unlisted fixes use APIs every supported Angular
+# version already has (TestBed.inject, ModuleWithProviders<T>, ...).
+MIN_ANGULAR_FOR_FIX = {
+    "ng-structural-directives": 17,  # @if / @for / @switch
+}
+
 _EXTRA_NOTE = {
     "rx-to-promise": "Also add `firstValueFrom` to your rxjs import.",
 }
