@@ -21,6 +21,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .analyzers import analyze_repo
+from .analyzers.codemods import with_required_imports
+from .analyzers.versions import parse_version
 from .rag.explain import Explainer
 from .rag.llm import LLMError, generator_from_env
 from .rag.retrieve import Retriever, fastembed_embedder
@@ -207,14 +209,13 @@ def _run_verification(repo_url: str, target_major: int, approved: set[tuple], up
         repo = Path(tmp) / "repo"
         _clone_shallow(repo_url, repo)
         result = analyze_repo(repo, target_major)
-        diffs = [
-            d for d in result["diffs"]
-            if d["auto_fixable"] and (d["rule_id"], d["file"], d["line"]) in approved
-        ]
+        diffs = with_required_imports(result["diffs"], approved)
+        rxjs = parse_version(result["versions"]["rxjs"])
         report = verify_changes(
             repo, diffs,
             lambda: open_sandbox(repo, result["current_major"]),
             current_major=result["current_major"],
+            rxjs_major=rxjs[0] if rxjs else None,
             on_progress=lambda r: update(r.to_dict()),
         )
         return report.to_dict()

@@ -104,3 +104,69 @@ def test_deep_combinator_diff_is_auto_fixable(tmp_path):
     assert diffs[0].auto_fixable is True
     assert "/deep/" not in diffs[0].after
     assert diffs[0].after == ":host .foo { color: red; }"
+
+
+# --- firstValueFrom import + version gating -----------------------------
+
+from aui_analysis.analyzers.codemods import (  # noqa: E402
+    IMPORT_RULE, missing_requirement, with_required_imports,
+)
+
+
+def _to_promise_finding(file, line, snippet):
+    return Finding("rx-to-promise", "t", "deprecated", file, line, snippet, 14, None, "src")
+
+
+def test_to_promise_fix_adds_firstvaluefrom_to_existing_rxjs_import(tmp_path):
+    (tmp_path / "a.ts").write_text(
+        "import { Observable, of } from 'rxjs';\n"
+        "const a = x$.toPromise();\n"
+        "const b = y$.toPromise();\n")
+    diffs = build_diffs(tmp_path, [
+        _to_promise_finding("a.ts", 2, "x$.toPromise()"),
+        _to_promise_finding("a.ts", 3, "y$.toPromise()"),
+    ])
+    imports = [d for d in diffs if d.rule_id == IMPORT_RULE]
+    assert len(imports) == 1  # one per file, however many fixes it has
+    assert imports[0].line == 1
+    assert imports[0].after == "import { Observable, of, firstValueFrom } from 'rxjs';"
+    assert imports[0].required_by == "rx-to-promise"
+
+
+def test_to_promise_fix_adds_new_import_when_file_has_no_rxjs_import(tmp_path):
+    (tmp_path / "a.ts").write_text("export class S {\n  load() { return this.http.get('/x').toPromise(); }\n}\n")
+    diffs = build_diffs(tmp_path, [_to_promise_finding("a.ts", 2, "toPromise()")])
+    imp = next(d for d in diffs if d.rule_id == IMPORT_RULE)
+    assert imp.line == 1
+    assert imp.after == "import { firstValueFrom } from 'rxjs';\nexport class S {"
+
+
+def test_no_import_diff_when_firstvaluefrom_already_imported(tmp_path):
+    (tmp_path / "a.ts").write_text("import { firstValueFrom } from 'rxjs';\nconst a = x$.toPromise();\n")
+    diffs = build_diffs(tmp_path, [_to_promise_finding("a.ts", 2, "x$.toPromise()")])
+    assert not any(d.rule_id == IMPORT_RULE for d in diffs)
+
+
+def test_approving_a_to_promise_fix_pulls_in_its_import():
+    fix = {"rule_id": "rx-to-promise", "file": "a.ts", "line": 2, "auto_fixable": True}
+    imp = {"rule_id": IMPORT_RULE, "file": "a.ts", "line": 1, "auto_fixable": True,
+           "required_by": "rx-to-promise"}
+    other = {**imp, "file": "b.ts"}
+    chosen = with_required_imports([fix, imp, other], {("rx-to-promise", "a.ts", 2)})
+    assert chosen == [fix, imp]
+    assert with_required_imports([fix, imp], set()) == []
+
+
+def test_fixes_are_gated_on_the_project_versions_they_need():
+    assert missing_requirement("rx-to-promise", 13, 6) == \
+        "needs RxJS 7+ (project is on 6); verify after upgrading"
+    assert missing_requirement("rx-to-promise", 13, 7) is None
+    assert missing_requirement("ng-structural-directives", 16, 7).startswith("needs Angular 17+")
+    assert missing_requirement("ng-testbed-get", 13, 6) is None
+
+
+def test_class_guards_are_a_recommendation_not_upgrade_risk():
+    from aui_analysis.analyzers.risk import score
+    guard = Finding("ng-guard-classes", "t", "recommended", "g.ts", 1, "s", 15, None, "src")
+    assert score([guard], [], 14, 15)["score"] == 0
+    assert build_roadmap([guard], [])[0].kind == "recommended"

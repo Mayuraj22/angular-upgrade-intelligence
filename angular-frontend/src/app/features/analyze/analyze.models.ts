@@ -9,7 +9,7 @@ export interface DetectedVersions {
   notes: string[];
 }
 
-export type Severity = 'breaking' | 'deprecated';
+export type Severity = 'breaking' | 'deprecated' | 'recommended';
 
 export interface Finding {
   rule_id: string;
@@ -48,7 +48,7 @@ export interface RiskReport {
   weights: Record<string, number>;
 }
 
-export type RoadmapKind = 'dependency' | 'breaking' | 'deprecated';
+export type RoadmapKind = 'dependency' | 'breaking' | 'deprecated' | 'recommended';
 
 export interface RoadmapStep {
   order: number;
@@ -71,6 +71,7 @@ export interface DiffSuggestion {
   after: string | null;
   note: string | null;
   source: string;
+  required_by?: string | null;
 }
 
 export interface AnalysisResult {

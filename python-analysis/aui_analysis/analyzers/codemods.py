@@ -69,17 +69,43 @@ _FIXERS = {
     "ng-deep-combinator": _fix_deep_combinator,
 }
 
-# Extra steps the diff alone doesn't capture, shown alongside an auto-fix.
-# Minimum Angular major the *rewritten* code needs. A fix listed here can only
-# be built after the upgrade; unlisted fixes use APIs every supported Angular
-# version already has (TestBed.inject, ModuleWithProviders<T>, ...).
-MIN_ANGULAR_FOR_FIX = {
-    "ng-structural-directives": 17,  # @if / @for / @switch
+# The toPromise fix needs `firstValueFrom` imported; that import is its own
+# small diff, which is always verified together with the fixes that need it.
+IMPORT_RULE = "rx-firstvaluefrom-import"
+
+# Minimum library version the *rewritten* code needs. A fix listed here can
+# only be built once the project is on that version; unlisted fixes use APIs
+# every supported version already has (TestBed.inject, ModuleWithProviders<T>).
+FIX_REQUIRES = {
+    "ng-structural-directives": ("Angular", 17),  # @if / @for / @switch
+    "rx-to-promise": ("RxJS", 7),                 # firstValueFrom
+    IMPORT_RULE: ("RxJS", 7),
 }
 
-_EXTRA_NOTE = {
-    "rx-to-promise": "Also add `firstValueFrom` to your rxjs import.",
-}
+
+def missing_requirement(rule_id: str, angular_major: int, rxjs_major: int | None) -> str | None:
+    """Why this fix can't be built on the project's current versions, or None."""
+    lib, needs = FIX_REQUIRES.get(rule_id, ("", 0))
+    have = angular_major if lib == "Angular" else rxjs_major
+    if have is None or have >= needs:
+        return None
+    return f"needs {lib} {needs}+ (project is on {have}); verify after upgrading"
+
+
+def with_required_imports(diffs: list[dict], approved: set[tuple]) -> list[dict]:
+    """Approved auto-fixable diffs, plus the import each one depends on.
+
+    A toPromise fix without its import never compiles, so the import is never
+    something the reviewer has to remember to accept separately.
+    """
+    chosen = [d for d in diffs
+              if d["auto_fixable"] and (d["rule_id"], d["file"], d["line"]) in approved]
+    needed = {(d["rule_id"], d["file"]) for d in chosen}
+    return chosen + [
+        d for d in diffs
+        if d["auto_fixable"] and d.get("required_by")
+        and (d["required_by"], d["file"]) in needed and d not in chosen
+    ]
 
 
 @dataclass
@@ -92,6 +118,7 @@ class DiffSuggestion:
     after: str | None
     note: str | None
     source: str
+    required_by: str | None = None  # rule whose fixes need this diff applied too
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -156,9 +183,48 @@ def build_diffs(repo: Path, findings: list[Finding]) -> list[DiffSuggestion]:
             auto_fixable=fixed is not None,
             before=original,
             after=fixed,
-            note=_EXTRA_NOTE.get(f.rule_id) if fixed is not None else
+            note=None if fixed is not None else
                  "Pattern did not match expected shape; review manually.",
             source=f.source,
         ))
 
+    diffs.extend(_first_value_from_imports(repo, diffs, file_cache))
     return diffs
+
+
+_RXJS_IMPORT = re.compile(r"""^(\s*import\s*\{)([^}]*)(\}\s*from\s*['"]rxjs['"])""")
+_HAS_FIRST_VALUE_FROM = re.compile(r"\bfirstValueFrom\b")
+
+
+def _first_value_from_imports(repo: Path, diffs: list[DiffSuggestion],
+                              file_cache: dict[str, list[str]]) -> list[DiffSuggestion]:
+    """One import diff per file whose toPromise() calls were rewritten.
+
+    Prefers adding to an existing single-line `import { ... } from 'rxjs'`;
+    otherwise adds a new import line at the top of the file.
+    """
+    out = []
+    files = sorted({d.file for d in diffs if d.rule_id == "rx-to-promise" and d.auto_fixable})
+    for file in files:
+        lines = file_cache.get(file) or []
+        if not lines or any(_HAS_FIRST_VALUE_FROM.search(l) and "import" in l for l in lines):
+            continue
+        line_no, before = 1, lines[0]
+        after = "import { firstValueFrom } from 'rxjs';\n" + before
+        for i, text in enumerate(lines):
+            m = _RXJS_IMPORT.match(text)
+            if m:
+                names = m.group(2).strip().rstrip(",").strip()
+                merged = f"{names}, firstValueFrom" if names else "firstValueFrom"
+                line_no, before = i + 1, text
+                after = text[:m.start()] + f"{m.group(1)} {merged} {m.group(3)}" + text[m.end():]
+                break
+        out.append(DiffSuggestion(
+            rule_id=IMPORT_RULE, file=file, line=line_no, auto_fixable=True,
+            before=before, after=after,
+            note="Adds the firstValueFrom import used by the toPromise() fixes in this file. "
+                 "It is included automatically whenever you accept one of them.",
+            source="https://rxjs.dev/api/index/function/firstValueFrom",
+            required_by="rx-to-promise",
+        ))
+    return out

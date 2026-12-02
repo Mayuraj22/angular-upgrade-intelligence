@@ -14,6 +14,7 @@ W_JUMP = 10  # per major version beyond the first
 def score(findings: list[Finding], deps: list[DepIssue], current: int, target: int) -> dict:
     breaking = sum(1 for f in findings if f.severity == "breaking")
     deprecated = sum(1 for f in findings if f.severity == "deprecated")
+    # "recommended" findings are optional modernization and add no risk.
     blockers = sum(1 for d in deps if d.severity == "blocker")
     warnings = sum(1 for d in deps if d.severity == "warning")
     jumps = max(0, target - current - 1)

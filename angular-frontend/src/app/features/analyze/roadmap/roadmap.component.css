@@ -17,6 +17,7 @@
 .step.kind-dependency { border-left-color: #f87171; }
 .step.kind-breaking { border-left-color: #fb923c; }
 .step.kind-deprecated { border-left-color: #facc15; }
+.step.kind-recommended { border-left-color: #60a5fa; }
 
 .step-order {
   flex-shrink: 0;

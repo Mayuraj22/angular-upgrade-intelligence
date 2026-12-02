@@ -33,7 +33,7 @@ def _effort(count: int) -> str:
 @dataclass
 class RoadmapStep:
     order: int
-    kind: str  # "dependency" | "breaking" | "deprecated"
+    kind: str  # "dependency" | "breaking" | "deprecated" | "recommended"
     id: str
     title: str
     file_count: int
@@ -77,6 +77,7 @@ def build_roadmap(findings: list[Finding], deps: list[DepIssue]) -> list[Roadmap
 
     steps.extend(_group("breaking", [f for f in findings if f.severity == "breaking"]))
     steps.extend(_group("deprecated", [f for f in findings if f.severity == "deprecated"]))
+    steps.extend(_group("recommended", [f for f in findings if f.severity == "recommended"]))
 
     for i, step in enumerate(steps):
         step.order = i + 1

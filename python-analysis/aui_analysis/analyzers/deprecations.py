@@ -25,7 +25,7 @@ class Rule:
     pattern: str          # regex
     file_type: str        # "ts" or "html"
     introduced_in: int    # Angular major where it breaks / is deprecated
-    severity: str         # "breaking" | "deprecated"
+    severity: str         # "breaking" | "deprecated" | "recommended" (no upgrade risk)
     codemod: str | None   # known automated migration, if any
     source: str
 
@@ -34,16 +34,18 @@ RULES: list[Rule] = [
     Rule("ng-entrycomponents", "entryComponents is no longer needed (Ivy)",
          r"\bentryComponents\s*:", "ts", 14, "deprecated", None, NG),
     Rule("ng-modulewithproviders-generic", "ModuleWithProviders requires a type argument",
-         r"ModuleWithProviders(?!\s*<)", "ts", 14, "breaking",
+         r"\bModuleWithProviders\b(?!\s*<)", "ts", 14, "breaking",
          "ng update @angular/core", NG),
     Rule("ng-testbed-get", "TestBed.get is deprecated (use TestBed.inject)",
          r"\bTestBed\.get\(", "ts", 9, "deprecated", "ng update @angular/core", NG),
     Rule("ng-http-module", "HttpClientModule deprecated in favor of provideHttpClient",
          r"\bHttpClientModule\b", "ts", 18, "deprecated", None,
          "https://angular.dev/guide/http"),
-    Rule("ng-guard-classes", "Class-based router guards deprecated for functional guards",
+    # Angular 15.2 deprecated class guards, then 16 reverted that: they still
+    # work, so this is a modernization suggestion, not an upgrade risk.
+    Rule("ng-guard-classes", "Class-based router guards: functional guards are the recommended style",
          r"\bimplements\s+[^{]*\bCan(?:Activate|Load|Deactivate|ActivateChild)\b",
-         "ts", 15, "deprecated", "ng generate @angular/core:router-guards",
+         "ts", 15, "recommended", "ng generate @angular/core:router-guards",
          "https://angular.dev/guide/routing"),
     Rule("ng-deep-combinator", "/deep/ and >>> shadow-piercing combinators removed",
          r"(?:/deep/|>>>)", "ts", 15, "breaking", None, NG),

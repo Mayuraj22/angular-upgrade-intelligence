@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, ContextManager
 
-from ..analyzers.codemods import MIN_ANGULAR_FOR_FIX
+from ..analyzers.codemods import missing_requirement
 from .apply import apply_diffs
 
 STEP_NAMES = ["install", "baseline", "build", "test"]
@@ -88,24 +88,23 @@ def verify_changes(
     open_sandbox: Callable[[], ContextManager],
     *,
     current_major: int,
+    rxjs_major: int | None = None,
     on_progress: Callable[[VerifyReport], None] = lambda r: None,
 ) -> VerifyReport:
     """Apply the approved diffs and, if anything applied, build and test them.
 
-    The project is built on its *current* Angular version, so fixes whose
-    output needs a newer Angular (e.g. @if needs 17) are skipped rather than
-    reported as breaking the build. The sandbox is only opened once there is
+    The project is built on its *current* versions, so fixes whose output
+    needs a newer Angular or RxJS (e.g. @if needs Angular 17, firstValueFrom
+    needs RxJS 7) are skipped rather than reported as breaking the build. The sandbox is only opened once there is
     something to build.
     """
     report = VerifyReport()
     buildable, too_new = [], []
     for d in diffs:
-        needs = MIN_ANGULAR_FOR_FIX.get(d["rule_id"], 0)
-        if needs > current_major:
-            too_new.append({
-                "rule_id": d["rule_id"], "file": d["file"], "line": d["line"],
-                "reason": f"needs Angular {needs}+ (project is on {current_major}); verify after upgrading",
-            })
+        reason = missing_requirement(d["rule_id"], current_major, rxjs_major)
+        if reason:
+            too_new.append({"rule_id": d["rule_id"], "file": d["file"], "line": d["line"],
+                            "reason": reason})
         else:
             buildable.append(d)
 

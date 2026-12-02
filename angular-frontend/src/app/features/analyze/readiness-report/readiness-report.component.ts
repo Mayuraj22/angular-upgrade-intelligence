@@ -39,7 +39,13 @@ export class ReadinessReportComponent {
 
   result = input.required<AnalysisResult>();
 
-  readonly severities: Severity[] = ['breaking', 'deprecated'];
+  readonly severities: Severity[] = ['breaking', 'deprecated', 'recommended'];
+
+  readonly severityTitles: Record<Severity, string> = {
+    breaking: 'Breaking changes',
+    deprecated: 'Deprecated usages',
+    recommended: 'Recommended (optional, no upgrade risk)',
+  };
 
   // Keyed by rule id: one explanation covers every occurrence of a rule.
   explanations = signal<Record<string, ExplainState>>({});
@@ -47,8 +53,8 @@ export class ReadinessReportComponent {
   riskPercent = computed(() => this.result().risk.score);
 
   groupsBySeverity = computed(() => {
-    const groups: Record<Severity, RuleGroup[]> = { breaking: [], deprecated: [] };
-    for (const severity of ['breaking', 'deprecated'] as const) {
+    const groups: Record<Severity, RuleGroup[]> = { breaking: [], deprecated: [], recommended: [] };
+    for (const severity of this.severities) {
       const findings = this.result().findings.filter((f) => f.severity === severity);
       groups[severity] = groupByRule(findings);
     }

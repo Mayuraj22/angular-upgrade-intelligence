@@ -136,7 +136,11 @@
         <p class="diff-note">{{ d.note }}</p>
       }
 
-      @if (d.auto_fixable) {
+      @if (d.required_by) {
+        <div class="diff-actions">
+          <span class="decision-label">Included with its fixes</span>
+        </div>
+      } @else if (d.auto_fixable) {
         <div class="diff-actions">
           @if (stateOf(d) === 'pending') {
             <button class="accept" (click)="accept(d)">Accept</button>

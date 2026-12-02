@@ -126,7 +126,9 @@ export class DiffReviewComponent {
   private rowsCache = new Map<string, DiffRow[]>();
 
   acceptedDiffs = computed(() =>
-    this.diffs().filter((d) => d.auto_fixable && this.reviewState()[this.keyOf(d)] === 'accepted'),
+    this.diffs().filter(
+      (d) => d.auto_fixable && !d.required_by && this.reviewState()[this.keyOf(d)] === 'accepted',
+    ),
   );
 
   verifying = computed(() => {

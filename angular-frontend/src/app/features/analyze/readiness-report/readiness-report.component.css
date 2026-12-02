@@ -120,6 +120,7 @@
 }
 .rule-card.sev-breaking { border-left-color: #f87171; }
 .rule-card.sev-deprecated { border-left-color: #facc15; }
+.rule-card.sev-recommended { border-left-color: #60a5fa; }
 
 .rule-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .rule-title { font-size: 0.95rem; color: #e4e6eb; font-weight: 600; }
