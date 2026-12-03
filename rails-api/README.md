@@ -1,19 +1,10 @@
-# rails-api
+# rails-api (planned, not built yet)
 
-System of record and orchestrator. Owns:
-- User/org accounts, billing
-- GitHub OAuth App installation and encrypted token storage
-- Job queue (Sidekiq) dispatching analysis work to `python-analysis`
-- All persistent business data in Postgres (see blueprint §19 for schema)
+Today the frontend talks directly to the analysis API, with no accounts and nothing stored on the server. This service is where that would go once the project needs it:
 
-Never touches customer source code directly — that's `python-analysis`'s job,
-inside an isolated Docker sandbox per run.
+- user/organization accounts and billing
+- a GitHub OAuth app, with read-only access for analysis and branch-write access only after the user approves applying changes
+- saved analyses, roadmaps and verification results in Postgres
+- a job queue (Sidekiq) that hands analysis and verification work to `python-analysis`
 
-## Planned structure
-- `app/models/` — Organization, User, Repository, Analysis, Finding, Roadmap,
-  RoadmapStep, Diff, BuildRun, Report
-- `app/jobs/` — AnalysisDispatchJob, etc.
-- `app/controllers/api/` — REST endpoints (see blueprint §19)
-
-## Not yet initialized
-This is a scaffold only — run `rails new .` (or equivalent) here when Phase 1 starts.
+It would never touch customer source code itself; only `python-analysis` does that, inside its sandbox.
