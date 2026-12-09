@@ -83,7 +83,10 @@ class DockerSandbox:
         self._docker(
             "create", "--name", self.name,
             "--memory", "3g", "--cpus", "2", "--pids-limit", "1024",
-            "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+            # Everything dropped except the two that let root edit files that
+            # `docker cp` left owned by the host user (ng update rewrites package.json).
+            "--cap-drop", "ALL", "--cap-add", "DAC_OVERRIDE", "--cap-add", "FOWNER",
+            "--security-opt", "no-new-privileges",
             "--workdir", self.APP_DIR,
             *[arg for k, v in SANDBOX_ENV.items() for arg in ("--env", f"{k}={v}")],
             image, "sleep", "infinity",
@@ -140,7 +143,7 @@ class DockerSandbox:
         skip = " ".join(f"--exclude={name}" for name in IGNORED_DIRS)
         code, output = self.run(
             f"rm -rf /tmp/export && mkdir /tmp/export && "
-            f"tar -C {self.APP_DIR} {skip} -cf - . | tar -C /tmp/export -xf -", 300)
+            f"tar -C {self.APP_DIR} {skip} -cf - . | tar -C /tmp/export --no-same-owner -xf -", 300)
         if code != 0:
             raise SandboxError(f"Could not export files from the sandbox: {output[-200:]}")
         dest.mkdir(parents=True, exist_ok=True)

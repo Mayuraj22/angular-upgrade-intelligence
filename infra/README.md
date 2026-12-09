@@ -20,7 +20,7 @@ sh sandbox/build-images.sh 18     # just one
 
 The image adds Chromium (for `ng test`) and git to the official Node image. Isolation is applied when a container is started, in [`runners.py`](../python-analysis/aui_analysis/sandbox/runners.py):
 
-- all Linux capabilities dropped, `no-new-privileges`
+- all Linux capabilities dropped except `DAC_OVERRIDE` and `FOWNER` (root must be able to edit files that `docker cp` leaves owned by the host user, which `ng update` does), plus `no-new-privileges`
 - 3 GB memory, 2 CPUs, 1024 processes
 - `npm ci --ignore-scripts`, so dependency install scripts never run
 - the network is disconnected before the project's own code is built or tested (an upgrade run reconnects it only for `ng update`, then cuts it again)
