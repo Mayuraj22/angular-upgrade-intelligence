@@ -16,6 +16,7 @@ const POLL_MS = 2000;
 const STEP_LABELS: Record<UpgradeStepName, string> = {
   install: 'Install dependencies (install scripts disabled)',
   baseline: 'Build the project as it is today',
+  baseline_test: 'Run unit tests as the project is today',
   update: 'ng update',
   build: 'Build',
   test: 'Run unit tests',

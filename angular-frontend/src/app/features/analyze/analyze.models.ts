@@ -138,8 +138,14 @@ export interface VerifyJob {
   error: string | null;
 }
 
-export type UpgradeStepName = 'install' | 'baseline' | 'update' | 'build' | 'test';
-export type UpgradeVerdict = 'upgraded' | 'stopped' | 'tests_failed' | 'baseline_failed' | 'install_failed';
+export type UpgradeStepName = 'install' | 'baseline' | 'baseline_test' | 'update' | 'build' | 'test';
+export type UpgradeVerdict =
+  | 'upgraded'
+  | 'stopped'
+  | 'tests_failed'
+  | 'tests_already_failing'
+  | 'baseline_failed'
+  | 'install_failed';
 
 export interface UpgradeStep {
   name: UpgradeStepName;
@@ -161,6 +167,7 @@ export interface UpgradeReport {
   setup: UpgradeStep[];
   hops: UpgradeHop[];
   failed: { from: number; to: number; step: UpgradeStepName } | null;
+  tests_passed_before: boolean | null;
   verdict: UpgradeVerdict | null;
   message: string | null;
   patch: string | null;

@@ -176,6 +176,43 @@ def test_failed_unit_tests_still_hand_back_the_upgrade(project):
     assert report.patch is not None
 
 
+def test_tests_that_already_failed_before_are_not_blamed_on_the_upgrade(project):
+    script = Script(fail={("test", 13), ("test", 15)})  # the starting version and the final one
+    report = upgrade(project, script, 13, 15)
+
+    assert report.tests_passed_before is False
+    assert report.setup[2].status == "failed"  # the baseline test run
+    assert report.verdict == "tests_already_failing" and report.reached_major == 15
+    assert "did not cause that" in report.message
+    assert report.patch is not None
+
+
+def test_tests_that_passed_before_and_fail_now_are_the_upgrades_fault(project):
+    report = upgrade(project, Script(fail={("test", 15)}), 13, 15)
+
+    assert report.tests_passed_before is True
+    assert report.verdict == "tests_failed"
+    assert "upgrade broke them" in report.message
+
+
+def test_baseline_tests_run_on_the_starting_version_with_the_network_off(project):
+    script = Script()
+    upgrade(project, script, 13, 14)
+
+    steps = [step for step, _ in script.calls]
+    assert steps == ["install", "build", "test", "update", "build", "test"]  # baseline build and test come first
+    assert all(not network for step, network in script.calls if step == "test")
+
+
+def test_no_baseline_test_run_when_project_has_no_test_target(tmp_path):
+    (tmp_path / "app3").mkdir()
+    project = make_project(tmp_path / "app3", tests=False)
+    report = upgrade(project, Script(), 13, 14)
+
+    assert report.tests_passed_before is None
+    assert report.setup[2].status == "skipped"
+
+
 def test_tests_are_skipped_when_project_has_no_test_target(tmp_path):
     (tmp_path / "app2").mkdir()
     project = make_project(tmp_path / "app2", tests=False)

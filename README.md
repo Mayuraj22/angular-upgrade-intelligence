@@ -46,7 +46,7 @@ flowchart LR
 - **Untrusted code stays contained.** Each verification runs in a fresh container with every Linux capability dropped except file-permission override (needed so `ng update` can edit files), `no-new-privileges`, and memory/CPU/PID limits. Dependencies install with lifecycle scripts disabled, and the network is cut before any project code runs. The browser only sends *which* diffs were approved; the server re-derives the code itself, so a request can't inject code into the build.
 - **Nothing is written to your repo.** Changes are only ever applied inside the throwaway sandbox.
 - **The network is only on while packages are fetched.** In an upgrade run it is on for `npm install` and `ng update`, and cut again before your project's code is built or tested. Hops that need a different Node version run in a fresh container that continues from the files exported so far.
-- **A failure still gives you something.** After every good hop the files are copied out, so if the upgrade breaks at Angular 16 you still get a patch for 15. Unit tests run once, on the final hop.
+- **A failure still gives you something.** After every good hop the files are copied out, so if the upgrade breaks at Angular 16 you still get a patch for 15. Unit tests run twice, on the starting version and on the final hop, so a failing suite is blamed on the upgrade only if it passed before.
 
 ## What it detects
 

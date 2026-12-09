@@ -47,7 +47,7 @@ aui_analysis/
 `/verify` accepts only references to diffs, never code. The server re-clones the repo, re-runs the analysis, and builds only the diffs it generated itself.
 
 ### Upgrade verdicts
-`upgraded`, `stopped` (works up to Angular N, fails at N+1; the report names the step and keeps its output), `tests_failed` (builds on the target, unit tests fail), `baseline_failed` (didn't build even before upgrading), `install_failed`.
+`upgraded`, `stopped` (works up to Angular N, fails at N+1; the report names the step and keeps its output), `tests_failed` (tests passed before the upgrade and fail now), `tests_already_failing` (builds on the target; the unit tests also failed before the upgrade, so the upgrade didn't cause it), `baseline_failed` (didn't build even before upgrading), `install_failed`.
 
 ### Verification verdicts
 `passed`, `fixed_build` (didn't build before, does now), `broke_build`, `tests_failed`, `inconclusive` (didn't build even without the changes), `install_failed`, `nothing_to_apply`.

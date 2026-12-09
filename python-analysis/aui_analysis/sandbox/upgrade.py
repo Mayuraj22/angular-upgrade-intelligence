@@ -34,7 +34,7 @@ from .patch import make_patch
 from .runners import COPY_IGNORE, sandbox_image
 from .verify import Step, has_test_target, install_command
 
-TIMEOUTS = {"install": 900, "baseline": 600, "update": 900, "build": 600, "test": 600}
+TIMEOUTS = {"install": 900, "baseline": 600, "baseline_test": 600, "update": 900, "build": 600, "test": 600}
 
 # Packages whose major version moves together with Angular's own.
 ANGULAR_PACKAGES = ("@angular/core", "@angular/cli", "@angular/material", "@angular/cdk")
@@ -62,8 +62,9 @@ class UpgradeReport:
     target_major: int
     reached_major: int
     hops: list[Hop]
-    setup: list[Step] = field(default_factory=lambda: [Step("install"), Step("baseline")])
+    setup: list[Step] = field(default_factory=lambda: [Step("install"), Step("baseline"), Step("baseline_test")])
     failed: dict | None = None  # {"from", "to", "step"} of the hop that stopped the upgrade
+    tests_passed_before: bool | None = None  # None: the project has no test target
     verdict: str | None = None
     message: str | None = None
     patch: str | None = None
@@ -92,8 +93,11 @@ class UpgradeReport:
             where = f"works up to Angular {reached}" if reached > start else "does not get past the first step"
             return f"The upgrade {where} and stops at {hop['to']}: the {_STEP_LABELS[hop['step']]} step failed."
         if verdict == "tests_failed":
-            return (f"Upgraded to Angular {target} and it builds, but unit tests fail "
-                    "(we did not check whether they failed before).")
+            return (f"Upgraded to Angular {target} and it builds, but unit tests now fail. "
+                    f"They passed on Angular {start}, so the upgrade broke them.")
+        if verdict == "tests_already_failing":
+            return (f"Upgraded to Angular {target} and it builds. Unit tests fail, but they also failed "
+                    f"on Angular {start} before the upgrade, so the upgrade did not cause that.")
         if verdict == "baseline_failed":
             return (f"The project does not build on Angular {start} even before upgrading, "
                     "so the upgrade could not be judged.")
@@ -151,7 +155,8 @@ def run_upgrade(
         work = Path(tmp) / "work"  # the project as of the last hop that worked
         shutil.copytree(repo, work, ignore=COPY_IGNORE)
 
-        def run(box, step: Step, command: str, verdict: str, hop: Hop | None = None) -> None:
+        def run(box, step: Step, command: str, verdict: str | None, hop: Hop | None = None) -> bool:
+            """Run one step. A failure stops the upgrade with `verdict`, unless it is None."""
             step.status = "running"
             on_progress(report)
             started = time.monotonic()
@@ -160,8 +165,9 @@ def run_upgrade(
             step.status = "passed" if code == 0 else "failed"
             step.log_tail = output
             on_progress(report)
-            if code != 0:
+            if code != 0 and verdict:
                 raise _Stop(verdict, hop, step.name)
+            return code == 0
 
         def save_progress(box) -> None:
             fresh = Path(tmp) / "export"
@@ -179,6 +185,9 @@ def run_upgrade(
                 box.disconnect_network()
                 if first:
                     run(box, report.setup[1], BUILD, "baseline_failed")
+                    if has_test_target(work):
+                        # so a failing suite later can be told apart from one that was already broken
+                        report.tests_passed_before = run(box, report.setup[2], TEST, None)
                 for hop in group:
                     box.connect_network()
                     run(box, hop.step("update"), hop_command(work, hop), "stopped", hop)
@@ -187,7 +196,9 @@ def run_upgrade(
                     save_progress(box)
                     report.reached_major = hop.to_major
                     if hop is report.hops[-1] and has_test_target(work):
-                        run(box, hop.step("test"), TEST, "tests_failed", hop)
+                        if not run(box, hop.step("test"), TEST, None):
+                            outcome = "tests_already_failing" if report.tests_passed_before is False else "tests_failed"
+                            raise _Stop(outcome, hop, "test")
 
         verdict = "upgraded"
         try:
