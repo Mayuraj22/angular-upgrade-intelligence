@@ -108,8 +108,7 @@ sh infra/sandbox/build-images.sh 18    # or 16, 20, 22, all
 
 Without an LLM key, everything works except the "Why is this risky?" button. If `ANTHROPIC_API_KEY` is set, Claude is used instead of Gemini.
 
-There's also a CLI: `aui-analyze path/to/angular-app --target 18`. A 5-minute walkthrough for presenting the project is in [`docs/DEMO.md`](docs/DEMO.md).
-
+There's also a CLI: `aui-analyze path/to/angular-app --target 18`.
 ## Tests
 
 ```bash
