@@ -29,23 +29,42 @@ Work = Callable[[Callable[[dict], None]], dict]
 
 class VerifyJobs:
     def __init__(self):
-        self._jobs: dict[str, dict] = {}
+        self._jobs: dict[str, dict] = {}  # in submission order
+        self._job_for_key: dict[str, str] = {}
         self._lock = threading.Lock()
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="aui-verify")
 
-    def submit(self, work: Work) -> str:
-        job_id = uuid.uuid4().hex
+    def submit(self, work: Work, key: str | None = None) -> str:
+        """Queue `work`. With a key, asking again while that job is still queued
+        or running returns the same job instead of starting a duplicate."""
         with self._lock:
+            earlier = self._jobs.get(self._job_for_key.get(key, ""))
+            if earlier and earlier["status"] in ("queued", "running"):
+                return earlier["id"]
+            job_id = uuid.uuid4().hex
             if len(self._jobs) >= MAX_KEPT_JOBS:
                 self._jobs.pop(next(iter(self._jobs)))
             self._jobs[job_id] = {"id": job_id, "status": "queued", "report": None, "error": None}
+            if key:
+                self._job_for_key[key] = job_id
         self._executor.submit(self._run, job_id, work)
         return job_id
 
     def get(self, job_id: str) -> dict | None:
         with self._lock:
             job = self._jobs.get(job_id)
-            return dict(job) if job else None
+            if job is None:
+                return None
+            result = dict(job)
+            if job["status"] == "queued":
+                # how many earlier jobs still have to finish before this one starts
+                ahead = 0
+                for other_id, other in self._jobs.items():
+                    if other_id == job_id:
+                        break
+                    ahead += other["status"] in ("queued", "running")
+                result["ahead"] = ahead
+            return result
 
     def _set(self, job_id: str, **fields) -> None:
         with self._lock:

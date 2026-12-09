@@ -218,6 +218,44 @@ def test_job_shows_sandbox_errors_but_hides_unexpected_ones():
     assert wait_for(jobs, jobs.submit(crash))["error"] == "Verification failed unexpectedly."
 
 
+def blocked_job(release):
+    def work(update):
+        release.wait(timeout=5)
+        return {"verdict": "passed"}
+    return work
+
+
+def test_asking_again_for_a_running_job_returns_the_same_job():
+    import threading
+    release = threading.Event()
+    jobs = VerifyJobs()
+
+    first = jobs.submit(blocked_job(release), key="repo|14")
+    again = jobs.submit(blocked_job(release), key="repo|14")
+    other = jobs.submit(blocked_job(release), key="repo|15")
+    assert again == first and other != first
+
+    release.set()
+    wait_for(jobs, first)
+    assert jobs.submit(lambda update: {}, key="repo|14") != first  # a finished job is not reused
+
+
+def test_a_queued_job_knows_how_many_runs_are_ahead_of_it():
+    import threading
+    release = threading.Event()
+    jobs = VerifyJobs()
+
+    running = jobs.submit(blocked_job(release))
+    waiting = jobs.submit(blocked_job(release))
+    third = jobs.submit(blocked_job(release))
+    assert jobs.get(waiting)["ahead"] == 1
+    assert jobs.get(third)["ahead"] == 2
+    assert "ahead" not in jobs.get(running)
+
+    release.set()
+    wait_for(jobs, third)
+
+
 client = TestClient(api_app)
 
 

@@ -177,6 +177,7 @@ export interface UpgradeReport {
 export interface UpgradeJob {
   id: string;
   status: 'queued' | 'running' | 'done' | 'error';
+  ahead?: number; // while queued: how many runs must finish first
   report: UpgradeReport | null;
   error: string | null;
 }

@@ -280,7 +280,10 @@ def start_upgrade(req: UpgradeRequest) -> dict:
     repo_url = req.repo_url.strip()
     if not _GIT_URL.match(repo_url):
         raise HTTPException(status_code=422, detail="The upgrade run needs a public GitHub repo URL.")
-    job_id = _upgrade_jobs.submit(lambda update: _run_upgrade(repo_url, req.target_major, update))
+    job_id = _upgrade_jobs.submit(
+        lambda update: _run_upgrade(repo_url, req.target_major, update),
+        key=f"{repo_url}|{req.target_major}",  # a second click joins the run already going
+    )
     return {"job_id": job_id}
 
 

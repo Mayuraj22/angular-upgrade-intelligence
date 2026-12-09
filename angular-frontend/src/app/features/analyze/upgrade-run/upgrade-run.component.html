@@ -31,7 +31,7 @@
 
   @if (job(); as job) {
     @if (job.status === 'queued') {
-      <p class="hint">Waiting for a free sandbox&hellip;</p>
+      <p class="hint">{{ waitingText(job.ahead) }}</p>
     }
     @if (job.status === 'error') {
       <p class="error">{{ job.error }}</p>

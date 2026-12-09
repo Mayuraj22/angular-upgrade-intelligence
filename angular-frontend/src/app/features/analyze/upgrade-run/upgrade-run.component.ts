@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { switchMap, takeWhile, timer } from 'rxjs';
@@ -45,7 +45,7 @@ const BAD_VERDICTS: UpgradeVerdict[] = ['stopped', 'tests_failed', 'install_fail
   templateUrl: './upgrade-run.component.html',
   styleUrl: './upgrade-run.component.css',
 })
-export class UpgradeRunComponent {
+export class UpgradeRunComponent implements OnInit {
   private analysis = inject(AnalysisService);
   private destroyRef = inject(DestroyRef);
 
@@ -66,24 +66,58 @@ export class UpgradeRunComponent {
 
   canRun = computed(() => !!this.repoUrl() && !this.running());
 
+  // The job id is kept per repo and target, so a reload or a visit to another tab
+  // picks the run up again instead of losing it (or starting a second one).
+  private get storageKey(): string {
+    return `aui-upgrade-job:${this.repoUrl()}|${this.targetMajor()}`;
+  }
+
+  ngOnInit(): void {
+    const savedJobId = this.repoUrl() ? localStorage.getItem(this.storageKey) : null;
+    if (savedJobId) this.watch(savedJobId);
+  }
+
   run(): void {
     this.error.set(null);
     this.job.set(null);
 
-    this.analysis
-      .startUpgrade(this.repoUrl()!, this.targetMajor())
+    this.analysis.startUpgrade(this.repoUrl()!, this.targetMajor()).subscribe({
+      next: ({ job_id }) => {
+        localStorage.setItem(this.storageKey, job_id);
+        this.watch(job_id);
+      },
+      error: (err: HttpErrorResponse) => this.showError(err),
+    });
+  }
+
+  private watch(jobId: string): void {
+    timer(0, POLL_MS)
       .pipe(
-        switchMap(({ job_id }) => timer(0, POLL_MS).pipe(switchMap(() => this.analysis.getUpgradeJob(job_id)))),
+        switchMap(() => this.analysis.getUpgradeJob(jobId)),
         takeWhile((job) => job.status === 'queued' || job.status === 'running', true),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (job) => this.job.set(job),
-        error: (err: HttpErrorResponse) =>
-          this.error.set(
-            err.status === 0 ? 'Could not reach the analysis server.' : (err.error?.detail ?? 'The upgrade run failed.'),
-          ),
+        error: (err: HttpErrorResponse) => {
+          if (err.status === 404) {
+            localStorage.removeItem(this.storageKey); // the server forgot it (restart or expired)
+          } else {
+            this.showError(err);
+          }
+        },
       });
+  }
+
+  private showError(err: HttpErrorResponse): void {
+    this.error.set(
+      err.status === 0 ? 'Could not reach the analysis server.' : (err.error?.detail ?? 'The upgrade run failed.'),
+    );
+  }
+
+  waitingText(ahead: number | undefined): string {
+    if (!ahead) return 'Waiting for a free sandbox…';
+    return `Waiting for a free sandbox: ${ahead === 1 ? '1 run is' : `${ahead} runs are`} ahead of yours.`;
   }
 
   // Unit tests that already failed before the upgrade are a warning, not something the upgrade broke.
