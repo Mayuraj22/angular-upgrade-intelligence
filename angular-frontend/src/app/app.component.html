@@ -77,6 +77,9 @@
       <button [class.active]="activeTab() === 'diffs'" (click)="activeTab.set('diffs')">
         Diff Review ({{ result()!.diffs.length }})
       </button>
+      <button [class.active]="activeTab() === 'upgrade'" (click)="activeTab.set('upgrade')">
+        Upgrade run
+      </button>
     </nav>
 
     @switch (activeTab()) {
@@ -90,6 +93,13 @@
         <app-diff-review
           [diffs]="result()!.diffs"
           [repoUrl]="resultRepoUrl()"
+          [targetMajor]="result()!.target_major"
+        />
+      }
+      @case ('upgrade') {
+        <app-upgrade-run
+          [repoUrl]="resultRepoUrl()"
+          [currentMajor]="result()!.current_major"
           [targetMajor]="result()!.target_major"
         />
       }

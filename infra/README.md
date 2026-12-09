@@ -23,7 +23,8 @@ The image adds Chromium (for `ng test`) and git to the official Node image. Isol
 - all Linux capabilities dropped, `no-new-privileges`
 - 3 GB memory, 2 CPUs, 1024 processes
 - `npm ci --ignore-scripts`, so dependency install scripts never run
-- the network is disconnected before the project's own code is built or tested
+- the network is disconnected before the project's own code is built or tested (an upgrade run reconnects it only for `ng update`, then cuts it again)
+- npm install scripts are switched off for every command
 
 ## CI
 
@@ -31,4 +32,4 @@ The image adds Chromium (for `ng test`) and git to the official Node image. Isol
 
 1. **Analysis service tests**: `pytest`, with the TypeScript AST helper installed
 2. **Frontend build and tests**: `ng build`, then Karma on headless Chrome
-3. **Docker sandbox end-to-end**: builds the Node 18 image, then verifies a real Angular 16 app with a real `npm install` and `ng build`, expecting the `fixed_build` verdict
+3. **Docker sandbox end-to-end**: builds the Node 18 image, then (a) verifies a real Angular 16 app with a real `npm install` and `ng build`, expecting the `fixed_build` verdict, and (b) runs a real `ng update` from Angular 16 to 17 on it and builds the result

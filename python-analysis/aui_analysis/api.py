@@ -22,12 +22,13 @@ from pydantic import BaseModel, Field
 
 from .analyzers import analyze_repo
 from .analyzers.codemods import with_required_imports
-from .analyzers.versions import parse_version
+from .analyzers.versions import detect_versions, parse_version
 from .rag.explain import Explainer
 from .rag.llm import LLMError, generator_from_env
 from .rag.retrieve import Retriever, fastembed_embedder
 from .sandbox.jobs import VerifyJobs
 from .sandbox.runners import open_sandbox
+from .sandbox.upgrade import run_upgrade
 from .sandbox.verify import verify_changes
 
 @asynccontextmanager
@@ -238,6 +239,56 @@ def get_verify(job_id: str) -> dict:
     job = _verify_jobs.get(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Verification job not found (it may have expired).")
+    return job
+
+
+class UpgradeRequest(BaseModel):
+    repo_url: str
+    target_major: int = Field(..., ge=2, le=40)
+
+
+MAX_UPGRADE_HOPS = 6
+
+# Its own queue: an upgrade can run for 20+ minutes and must not hold up
+# the short verification jobs behind it.
+_upgrade_jobs = VerifyJobs()
+
+
+def _run_upgrade(repo_url: str, target_major: int, update) -> dict:
+    with tempfile.TemporaryDirectory(prefix="aui-upgrade-src-") as tmp:
+        repo = Path(tmp) / "repo"
+        _clone_shallow(repo_url, repo)
+        current = parse_version(detect_versions(repo).angular)
+        if current is None:
+            raise ValueError("Could not detect @angular/core version.")
+        current_major = current[0]
+        if target_major <= current_major:
+            raise ValueError(f"Target {target_major} must be greater than current {current_major}.")
+        if target_major - current_major > MAX_UPGRADE_HOPS:
+            raise ValueError(f"Upgrades of more than {MAX_UPGRADE_HOPS} major versions are not supported; "
+                             f"pick a target up to {current_major + MAX_UPGRADE_HOPS}.")
+        report = run_upgrade(
+            repo, open_sandbox,
+            current_major=current_major, target_major=target_major,
+            on_progress=lambda r: update(r.to_dict()),
+        )
+        return report.to_dict()
+
+
+@app.post("/upgrade", status_code=202)
+def start_upgrade(req: UpgradeRequest) -> dict:
+    repo_url = req.repo_url.strip()
+    if not _GIT_URL.match(repo_url):
+        raise HTTPException(status_code=422, detail="The upgrade run needs a public GitHub repo URL.")
+    job_id = _upgrade_jobs.submit(lambda update: _run_upgrade(repo_url, req.target_major, update))
+    return {"job_id": job_id}
+
+
+@app.get("/upgrade/{job_id}")
+def get_upgrade(job_id: str) -> dict:
+    job = _upgrade_jobs.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Upgrade job not found (it may have expired).")
     return job
 
 

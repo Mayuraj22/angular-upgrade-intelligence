@@ -6,9 +6,10 @@ import { HistoryEntry, HistoryService } from './features/analyze/history.service
 import { ReadinessReportComponent } from './features/analyze/readiness-report/readiness-report.component';
 import { RoadmapComponent } from './features/analyze/roadmap/roadmap.component';
 import { DiffReviewComponent } from './features/analyze/diff-review/diff-review.component';
+import { UpgradeRunComponent } from './features/analyze/upgrade-run/upgrade-run.component';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'success';
-type Tab = 'report' | 'roadmap' | 'diffs';
+type Tab = 'report' | 'roadmap' | 'diffs' | 'upgrade';
 type InputMode = 'url' | 'zip';
 
 const PROGRESS_MESSAGES = [
@@ -22,7 +23,7 @@ const PROGRESS_MESSAGES = [
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [FormsModule, ReadinessReportComponent, RoadmapComponent, DiffReviewComponent],
+  imports: [FormsModule, ReadinessReportComponent, RoadmapComponent, DiffReviewComponent, UpgradeRunComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
 })

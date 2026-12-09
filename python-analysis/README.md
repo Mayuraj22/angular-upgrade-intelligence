@@ -24,6 +24,8 @@ aui_analysis/
     apply.py           apply diffs bottom-up; skip any whose lines changed since analysis
     runners.py         DockerSandbox (single-use, locked-down container); LocalSandbox for dev only
     verify.py          install -> baseline build -> build with changes -> tests -> verdict
+    upgrade.py         real upgrade: ng update + build per Angular major, stops at the first failure
+    patch.py           unified diff of what the upgrade changed (lockfiles left out)
     jobs.py            background jobs polled by the UI
   api.py         FastAPI app
   cli.py         aui-analyze <repo> --target 18
@@ -38,9 +40,14 @@ aui_analysis/
 | `POST /explain` | `{finding, target_major}`: grounded explanation with citations (cached) |
 | `POST /verify` | `{repo_url, target_major, approved: [{rule_id, file, line}]}`: starts a sandbox job, returns `job_id` |
 | `GET /verify/{job_id}` | live step status, then the verdict |
+| `POST /upgrade` | `{repo_url, target_major}`: starts a hop-by-hop upgrade job (up to 6 majors), returns `job_id` |
+| `GET /upgrade/{job_id}` | live per-hop steps, then the verdict, the failing hop (if any), and the patch |
 | `GET /health` | liveness |
 
 `/verify` accepts only references to diffs, never code. The server re-clones the repo, re-runs the analysis, and builds only the diffs it generated itself.
+
+### Upgrade verdicts
+`upgraded`, `stopped` (works up to Angular N, fails at N+1; the report names the step and keeps its output), `tests_failed` (builds on the target, unit tests fail), `baseline_failed` (didn't build even before upgrading), `install_failed`.
 
 ### Verification verdicts
 `passed`, `fixed_build` (didn't build before, does now), `broke_build`, `tests_failed`, `inconclusive` (didn't build even without the changes), `install_failed`, `nothing_to_apply`.

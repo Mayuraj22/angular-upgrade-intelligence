@@ -69,12 +69,12 @@ class VerifyReport:
         return asdict(self)
 
 
-def _install_command(repo: Path) -> str:
+def install_command(repo: Path) -> str:
     verb = "ci" if (repo / "package-lock.json").exists() else "install"
     return f"npm {verb} --ignore-scripts --no-audit --no-fund"
 
 
-def _has_test_target(repo: Path) -> bool:
+def has_test_target(repo: Path) -> bool:
     try:
         projects = json.loads((repo / "angular.json").read_text(encoding="utf-8"))["projects"]
     except (OSError, ValueError, KeyError):
@@ -130,7 +130,7 @@ def _build_and_test(repo, patched_files, sandbox, report, on_progress) -> Verify
         on_progress(report)
         return code == 0
 
-    if not run("install", _install_command(repo)):
+    if not run("install", install_command(repo)):
         return report.finish("install_failed")
     sandbox.disconnect_network()
 
@@ -141,6 +141,6 @@ def _build_and_test(repo, patched_files, sandbox, report, on_progress) -> Verify
 
     if not build_ok:
         return report.finish("broke_build" if baseline_ok else "inconclusive")
-    if _has_test_target(repo) and not run("test", "npx ng test --watch=false --browsers=ChromeHeadless"):
+    if has_test_target(repo) and not run("test", "npx ng test --watch=false --browsers=ChromeHeadless"):
         return report.finish("tests_failed")
     return report.finish("passed" if baseline_ok else "fixed_build")

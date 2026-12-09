@@ -9,6 +9,7 @@ Upgrade assistant for old Angular apps (13/14 → current). Point it at a repo a
 3. **"Why is this risky?" explanations.** An LLM answer grounded in the official Angular/RxJS docs. Every claim cites its source, and an answer with a missing or invalid citation is labelled *ungrounded* instead of shown as fact.
 4. **Reviewable code fixes.** Codemods for mechanical patterns, shown as before/after diffs that you accept or reject one by one.
 5. **Proof that the fixes work.** Accepted changes are built and tested inside a single-use Docker container, using your project's own `ng build` and `ng test`.
+6. **A real upgrade run.** In the same kind of sandbox it runs `ng update` one Angular version at a time (13 → 14 → 15 → …), builds after every hop, and tells you exactly where it breaks, with the real compiler output. You get a downloadable patch for the last version that worked.
 
 `ng update` bumps package versions and runs schematics. It doesn't tell you what *else* in your code will break, how risky the upgrade is, or whether a change actually compiles. This project focuses on those gaps.
 
@@ -33,6 +34,8 @@ flowchart LR
     D --> F[Human review<br/>accept / reject]
     F --> G[Docker sandbox<br/>install → build before → build after → test]
     G --> H[Verdict]
+    A --> I[Upgrade run in the sandbox<br/>ng update + build, one version per hop]
+    I --> J[Where it breaks + patch to download]
 ```
 
 ### Design decisions
@@ -42,6 +45,8 @@ flowchart LR
 - **A verdict you can trust.** The sandbox builds the *untouched* code first. If the project never built in the first place, the result is "inconclusive", never "your change broke it".
 - **Untrusted code stays contained.** Each verification runs in a fresh container with all Linux capabilities dropped, `no-new-privileges`, and memory/CPU/PID limits. Dependencies install with lifecycle scripts disabled, and the network is cut before any project code runs. The browser only sends *which* diffs were approved; the server re-derives the code itself, so a request can't inject code into the build.
 - **Nothing is written to your repo.** Changes are only ever applied inside the throwaway sandbox.
+- **The network is only on while packages are fetched.** In an upgrade run it is on for `npm install` and `ng update`, and cut again before your project's code is built or tested. Hops that need a different Node version run in a fresh container that continues from the files exported so far.
+- **A failure still gives you something.** After every good hop the files are copied out, so if the upgrade breaks at Angular 16 you still get a patch for 15. Unit tests run once, on the final hop.
 
 ## What it detects
 

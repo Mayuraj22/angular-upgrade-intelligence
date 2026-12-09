@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AnalyzeResponse, ChangeRef, Explanation, Finding, VerifyJob } from './analyze.models';
+import { AnalyzeResponse, ChangeRef, Explanation, Finding, UpgradeJob, VerifyJob } from './analyze.models';
 
 const API_BASE = 'http://localhost:8000';
 
@@ -33,6 +33,17 @@ export class AnalysisService {
 
   getVerifyJob(jobId: string): Observable<VerifyJob> {
     return this.http.get<VerifyJob>(`${API_BASE}/verify/${jobId}`);
+  }
+
+  startUpgrade(repoUrl: string, targetMajor: number): Observable<{ job_id: string }> {
+    return this.http.post<{ job_id: string }>(`${API_BASE}/upgrade`, {
+      repo_url: repoUrl,
+      target_major: targetMajor,
+    });
+  }
+
+  getUpgradeJob(jobId: string): Observable<UpgradeJob> {
+    return this.http.get<UpgradeJob>(`${API_BASE}/upgrade/${jobId}`);
   }
 
   explain(finding: Finding, targetMajor: number): Observable<Explanation> {

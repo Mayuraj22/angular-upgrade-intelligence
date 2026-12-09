@@ -1,0 +1,101 @@
+<section class="upgrade-panel">
+  <div class="head">
+    <div>
+      <strong>Run the upgrade in a sandbox</strong>
+      <p class="hint">
+        Upgrades a copy of your project from Angular {{ currentMajor() }} to {{ targetMajor() }}, one version at a
+        time (<code>ng update</code>, then a build), and shows exactly where it breaks. Nothing is pushed to your
+        repository.
+      </p>
+    </div>
+    <button type="button" class="run-btn" [disabled]="!canRun()" (click)="run()">
+      @if (running()) {
+        Running&hellip;
+      } @else {
+        Run upgrade
+      }
+    </button>
+  </div>
+
+  @if (!repoUrl()) {
+    <p class="hint">The upgrade run needs a GitHub URL analysis; uploaded ZIPs aren't kept on the server.</p>
+  } @else if (!job()) {
+    <p class="hint">
+      This takes a few minutes per Angular version: it downloads packages, upgrades, and builds.
+    </p>
+  }
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  @if (job(); as job) {
+    @if (job.status === 'queued') {
+      <p class="hint">Waiting for a free sandbox&hellip;</p>
+    }
+    @if (job.status === 'error') {
+      <p class="error">{{ job.error }}</p>
+    }
+    @if (job.report; as report) {
+      <ol class="steps">
+        @for (step of report.setup; track step.name) {
+          <li [class]="'step-' + step.status">
+            <span class="icon">{{ statusIcons[step.status] }}</span>
+            <span>{{ stepLabels[step.name] }}</span>
+            @if (step.seconds) {
+              <span class="time">{{ step.seconds }}s</span>
+            }
+          </li>
+          @if (step.status === 'failed' && step.log_tail) {
+            <details class="log">
+              <summary>Show output</summary>
+              <pre>{{ step.log_tail }}</pre>
+            </details>
+          }
+        }
+      </ol>
+
+      @for (hop of report.hops; track hop.to_major) {
+        <div class="hop" [class]="'hop-' + hopStatus(hop)">
+          <div class="hop-title">
+            <span class="icon">{{ statusIcons[hopStatus(hop)] }}</span>
+            Angular {{ hop.from_major }} &rarr; {{ hop.to_major }}
+          </div>
+          <ol class="steps">
+            @for (step of hop.steps; track step.name) {
+              <li [class]="'step-' + step.status">
+                <span class="icon">{{ statusIcons[step.status] }}</span>
+                <span>{{ stepLabels[step.name] }}</span>
+                @if (step.seconds) {
+                  <span class="time">{{ step.seconds }}s</span>
+                }
+              </li>
+              @if (step.status === 'failed' && step.log_tail) {
+                <details class="log" open>
+                  <summary>Show output</summary>
+                  <pre>{{ step.log_tail }}</pre>
+                </details>
+              }
+            }
+          </ol>
+        </div>
+      }
+
+      @if (report.verdict) {
+        <p class="verdict" [class]="'verdict-' + verdictTone(report.verdict)">{{ report.message }}</p>
+        @if (report.patch) {
+          <div class="patch">
+            <button type="button" class="run-btn" (click)="downloadPatch(report.patch)">Download patch</button>
+            <p class="hint">
+              {{ report.patch_files.length }} {{ report.patch_files.length === 1 ? 'file' : 'files' }} changed, up to
+              Angular {{ report.reached_major }}. Apply it with <code>git apply angular-upgrade.patch</code>, then run
+              <code>npm install</code> to refresh the lockfile.
+            </p>
+          </div>
+        } @else if (report.reached_major > report.start_major) {
+          <p class="hint">The patch is too large to show here.</p>
+        }
+      }
+    }
+  }
+</section>

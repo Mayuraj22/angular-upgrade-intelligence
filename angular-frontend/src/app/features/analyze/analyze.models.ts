@@ -138,6 +138,42 @@ export interface VerifyJob {
   error: string | null;
 }
 
+export type UpgradeStepName = 'install' | 'baseline' | 'update' | 'build' | 'test';
+export type UpgradeVerdict = 'upgraded' | 'stopped' | 'tests_failed' | 'baseline_failed' | 'install_failed';
+
+export interface UpgradeStep {
+  name: UpgradeStepName;
+  status: VerifyStepStatus;
+  seconds: number;
+  log_tail: string;
+}
+
+export interface UpgradeHop {
+  from_major: number;
+  to_major: number;
+  steps: UpgradeStep[];
+}
+
+export interface UpgradeReport {
+  start_major: number;
+  target_major: number;
+  reached_major: number;
+  setup: UpgradeStep[];
+  hops: UpgradeHop[];
+  failed: { from: number; to: number; step: UpgradeStepName } | null;
+  verdict: UpgradeVerdict | null;
+  message: string | null;
+  patch: string | null;
+  patch_files: string[];
+}
+
+export interface UpgradeJob {
+  id: string;
+  status: 'queued' | 'running' | 'done' | 'error';
+  report: UpgradeReport | null;
+  error: string | null;
+}
+
 export interface AnalyzeResponse {
   repo_url: string;
   result: AnalysisResult;

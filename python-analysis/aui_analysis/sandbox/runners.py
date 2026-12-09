@@ -10,8 +10,9 @@ isolation. It exists only so the flow can be developed on a machine without
 Docker, and is used only when AUI_SANDBOX=local is set explicitly. Never
 point it at code you don't trust.
 
-Both expose the same four operations: run, write_file, disconnect_network,
-and cleanup via the context manager.
+Both expose the same operations: run, write_file, disconnect_network,
+connect_network, export_to, and cleanup via the context manager. npm install
+scripts are switched off for every command run in either one.
 """
 from __future__ import annotations
 
@@ -22,7 +23,9 @@ import tempfile
 import uuid
 from pathlib import Path
 
-COPY_IGNORE = shutil.ignore_patterns("node_modules", ".git", "dist", ".angular")
+IGNORED_DIRS = ("node_modules", ".git", "dist", ".angular")
+COPY_IGNORE = shutil.ignore_patterns(*IGNORED_DIRS)
+SANDBOX_ENV = {"CI": "true", "NG_CLI_ANALYTICS": "false", "npm_config_ignore_scripts": "true"}
 
 
 class SandboxError(Exception):
@@ -50,7 +53,7 @@ class LocalSandbox:
             proc = subprocess.run(
                 command, shell=True, cwd=self.workdir, timeout=timeout,
                 capture_output=True, text=True, encoding="utf-8", errors="replace",
-                env={**os.environ, "CI": "true", "NG_CLI_ANALYTICS": "false"},
+                env={**os.environ, **SANDBOX_ENV},
             )
         except subprocess.TimeoutExpired:
             return 124, f"Timed out after {timeout}s"
@@ -62,6 +65,12 @@ class LocalSandbox:
 
     def disconnect_network(self) -> None:
         pass  # not possible without isolation - one reason this is dev-only
+
+    def connect_network(self) -> None:
+        pass
+
+    def export_to(self, dest: Path) -> None:
+        shutil.copytree(self.workdir, dest, ignore=COPY_IGNORE, dirs_exist_ok=True)
 
 
 class DockerSandbox:
@@ -76,7 +85,7 @@ class DockerSandbox:
             "--memory", "3g", "--cpus", "2", "--pids-limit", "1024",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--workdir", self.APP_DIR,
-            "--env", "CI=true", "--env", "NG_CLI_ANALYTICS=false",
+            *[arg for k, v in SANDBOX_ENV.items() for arg in ("--env", f"{k}={v}")],
             image, "sleep", "infinity",
         )
         try:
@@ -122,6 +131,20 @@ class DockerSandbox:
 
     def disconnect_network(self) -> None:
         self._docker("network", "disconnect", "bridge", self.name)
+
+    def connect_network(self) -> None:
+        self._docker("network", "connect", "bridge", self.name)
+
+    def export_to(self, dest: Path) -> None:
+        """Copy the project's files out, without node_modules and build output."""
+        skip = " ".join(f"--exclude={name}" for name in IGNORED_DIRS)
+        code, output = self.run(
+            f"rm -rf /tmp/export && mkdir /tmp/export && "
+            f"tar -C {self.APP_DIR} {skip} -cf - . | tar -C /tmp/export -xf -", 300)
+        if code != 0:
+            raise SandboxError(f"Could not export files from the sandbox: {output[-200:]}")
+        dest.mkdir(parents=True, exist_ok=True)
+        self._docker("cp", f"{self.name}:/tmp/export/.", str(dest), timeout=300)
 
 
 def sandbox_image(angular_major: int) -> str:

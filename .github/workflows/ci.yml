@@ -54,6 +54,7 @@ jobs:
   sandbox:
     name: Docker sandbox end-to-end
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: python
     steps:
       - uses: actions/checkout@v4
@@ -71,8 +72,8 @@ jobs:
         run: npm ci
       - run: pip install -e ".[dev]"
         working-directory: python-analysis
-      - name: Verify a real Angular project inside the sandbox
+      - name: Verify and upgrade real Angular projects inside the sandbox
         working-directory: python-analysis
-        run: pytest -q tests/test_sandbox_integration.py
+        run: pytest -q tests/test_sandbox_integration.py tests/test_upgrade_integration.py
         env:
           AUI_SANDBOX_INTEGRATION: "1"
