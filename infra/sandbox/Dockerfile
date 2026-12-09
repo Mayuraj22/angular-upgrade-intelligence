@@ -8,6 +8,13 @@
 ARG NODE_IMAGE=node:20-bookworm-slim
 FROM ${NODE_IMAGE}
 
+# Debian 11 (the Node 16 base image) is end-of-life: its packages moved to
+# archive.debian.org, and its -updates repo is gone.
+RUN if grep -q bullseye /etc/os-release; then \
+      sed -i -e 's|deb.debian.org|archive.debian.org|' -e '/bullseye-updates/d' /etc/apt/sources.list \
+      && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive; \
+    fi
+
 # chromium: headless browser for `ng test`. git: npm dependencies sometimes
 # point at git URLs.
 RUN apt-get update \
