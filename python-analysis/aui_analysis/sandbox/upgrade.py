@@ -125,6 +125,18 @@ def update_command(work: Path, to_major: int) -> str:
     return "npx --no-install ng update " + " ".join(f"{n}@{to_major}" for n in names) + " --force --allow-dirty"
 
 
+def hop_command(work: Path, hop: Hop) -> str:
+    """Move to the newest release of the current major, then ng update.
+
+    Angular's own advice before any upgrade. It also matters here: early
+    patch releases (13.0.x) pick the *latest* CLI of all for the temporary
+    copy that runs ng update, which needs a newer Node than the sandbox has.
+    Later patches of the same major pick the target version instead.
+    """
+    refresh = f"npm install @angular/cli@{hop.from_major} --ignore-scripts --no-audit --no-fund --force"
+    return f"{refresh} && {update_command(work, hop.to_major)}"
+
+
 def run_upgrade(
     repo: Path,
     open_sandbox: Callable[[Path, int], ContextManager],
@@ -169,7 +181,7 @@ def run_upgrade(
                     run(box, report.setup[1], BUILD, "baseline_failed")
                 for hop in group:
                     box.connect_network()
-                    run(box, hop.step("update"), update_command(work, hop.to_major), "stopped", hop)
+                    run(box, hop.step("update"), hop_command(work, hop), "stopped", hop)
                     box.disconnect_network()
                     run(box, hop.step("build"), BUILD, "stopped", hop)
                     save_progress(box)

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from aui_analysis.api import app as api_app
 from aui_analysis.sandbox.patch import make_patch
-from aui_analysis.sandbox.upgrade import run_upgrade, update_command
+from aui_analysis.sandbox.upgrade import Hop, hop_command, run_upgrade, update_command
 
 
 def write(path: Path, text: str) -> None:
@@ -55,10 +55,10 @@ class FakeBox:
 
     def run(self, command, timeout):
         self.script.commands.append(command)
-        if command.startswith("npm"):
-            step, major = "install", None
-        elif " update " in command:
+        if " update " in command:
             step, major = "update", int(re.search(r"@angular/core@(\d+)", command).group(1))
+        elif command.startswith("npm"):
+            step, major = "install", None
         elif "ng test" in command:
             step, major = "test", self._core_major()
         else:
@@ -191,6 +191,14 @@ def test_original_project_is_never_modified(project):
     before = (project / "package.json").read_text()
     upgrade(project, Script(), 13, 14)
     assert (project / "package.json").read_text() == before
+
+
+def test_each_hop_first_moves_to_the_latest_release_of_its_current_major(tmp_path):
+    work = make_project(tmp_path)
+    command = hop_command(work, Hop(13, 14, []))
+    refresh, update = command.split(" && ")
+    assert refresh.startswith("npm install @angular/cli@13 ") and "--ignore-scripts" in refresh
+    assert update.startswith("npx --no-install ng update") and "@angular/core@14" in update
 
 
 def test_update_command_moves_angular_packages_together(tmp_path):
