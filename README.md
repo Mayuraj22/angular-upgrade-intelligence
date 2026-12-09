@@ -12,6 +12,16 @@ Upgrade assistant for old Angular apps (13/14 → current). Point it at a repo a
 
 `ng update` bumps package versions and runs schematics. It doesn't tell you what *else* in your code will break, how risky the upgrade is, or whether a change actually compiles. This project focuses on those gaps.
 
+## Screenshots
+
+Analyzing a real Angular 13 app ([bezkoder/angular-13-crud-example](https://github.com/bezkoder/angular-13-crud-example)) against Angular 18:
+
+| | |
+|---|---|
+| **1. Paste a public repo URL** and pick a target version<br>![Start page](docs/screenshots/01-start.png) | **2. Live progress** while it clones and scans<br>![Analyzing](docs/screenshots/02-analyzing.png) |
+| **3. Readiness report**: risk score 66 (high), a TypeScript blocker, 11 deprecated usages<br>![Readiness report](docs/screenshots/03-readiness-report.png) | **4. Roadmap**: blockers first, with effort and the schematic to run<br>![Roadmap](docs/screenshots/04-roadmap.png) |
+| **5. Diff review**: `*ngIf` → `@if`, accept or reject each change<br>![Diff review](docs/screenshots/05-diff-review.png) | **6. "Why is this risky?"**: answer grounded in the official docs, with its source<br>![Explanation](docs/screenshots/06-explanation.png) |
+
 ## How it works
 
 ```mermaid
