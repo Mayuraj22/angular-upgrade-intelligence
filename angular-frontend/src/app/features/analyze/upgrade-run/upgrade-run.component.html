@@ -39,9 +39,9 @@
     @if (job.report; as report) {
       <ol class="steps">
         @for (step of report.setup; track step.name) {
-          <li [class]="'step-' + step.status">
-            <span class="icon">{{ statusIcons[step.status] }}</span>
-            <span>{{ stepLabels[step.name] }}</span>
+          <li [class]="'step-' + stepStatus(report, step)">
+            <span class="icon">{{ statusIcons[stepStatus(report, step)] }}</span>
+            <span>{{ stepLabel(report, step) }}</span>
             @if (step.seconds) {
               <span class="time">{{ step.seconds }}s</span>
             }
@@ -56,22 +56,22 @@
       </ol>
 
       @for (hop of report.hops; track hop.to_major) {
-        <div class="hop" [class]="'hop-' + hopStatus(hop)">
+        <div class="hop" [class]="'hop-' + hopStatus(report, hop)">
           <div class="hop-title">
-            <span class="icon">{{ statusIcons[hopStatus(hop)] }}</span>
+            <span class="icon">{{ statusIcons[hopStatus(report, hop)] }}</span>
             Angular {{ hop.from_major }} &rarr; {{ hop.to_major }}
           </div>
           <ol class="steps">
             @for (step of hop.steps; track step.name) {
-              <li [class]="'step-' + step.status">
-                <span class="icon">{{ statusIcons[step.status] }}</span>
-                <span>{{ stepLabels[step.name] }}</span>
+              <li [class]="'step-' + stepStatus(report, step)">
+                <span class="icon">{{ statusIcons[stepStatus(report, step)] }}</span>
+                <span>{{ stepLabel(report, step) }}</span>
                 @if (step.seconds) {
                   <span class="time">{{ step.seconds }}s</span>
                 }
               </li>
               @if (step.status === 'failed' && step.log_tail) {
-                <details class="log" open>
+                <details class="log" [open]="stepStatus(report, step) === 'failed'">
                   <summary>Show output</summary>
                   <pre>{{ step.log_tail }}</pre>
                 </details>

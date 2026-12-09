@@ -5,6 +5,8 @@ import { switchMap, takeWhile, timer } from 'rxjs';
 import {
   UpgradeHop,
   UpgradeJob,
+  UpgradeReport,
+  UpgradeStep,
   UpgradeStepName,
   UpgradeVerdict,
   VerifyStepStatus,
@@ -22,12 +24,16 @@ const STEP_LABELS: Record<UpgradeStepName, string> = {
   test: 'Run unit tests',
 };
 
-const STATUS_ICONS: Record<VerifyStepStatus, string> = {
+// A failed step is shown as a warning, not an error, when it is not the upgrade's fault.
+type StepView = VerifyStepStatus | 'warned';
+
+const STATUS_ICONS: Record<StepView, string> = {
   pending: '○',
   running: '◌',
   passed: '✓',
   failed: '✗',
   skipped: '–',
+  warned: '⚠',
 };
 
 const GOOD_VERDICTS: UpgradeVerdict[] = ['upgraded'];
@@ -80,16 +86,31 @@ export class UpgradeRunComponent {
       });
   }
 
-  hopStatus(hop: UpgradeHop): VerifyStepStatus {
-    const states = hop.steps.map((s) => s.status);
+  // Unit tests that already failed before the upgrade are a warning, not something the upgrade broke.
+  stepStatus(report: UpgradeReport, step: UpgradeStep): StepView {
+    const alreadyFailing =
+      step.name === 'baseline_test' || (step.name === 'test' && report.tests_passed_before === false);
+    return step.status === 'failed' && alreadyFailing ? 'warned' : step.status;
+  }
+
+  stepLabel(report: UpgradeReport, step: UpgradeStep): string {
+    if (this.stepStatus(report, step) !== 'warned') return STEP_LABELS[step.name];
+    return step.name === 'baseline_test'
+      ? `Unit tests already fail on Angular ${report.start_major} (not caused by the upgrade)`
+      : 'Unit tests still fail, as they did before the upgrade';
+  }
+
+  hopStatus(report: UpgradeReport, hop: UpgradeHop): StepView {
+    const states = hop.steps.map((s) => this.stepStatus(report, s));
     if (states.includes('failed')) return 'failed';
-    if (states.every((s) => s === 'passed' || s === 'skipped')) {
-      return states.includes('passed') ? 'passed' : 'skipped';
+    if (states.every((s) => s === 'passed' || s === 'skipped' || s === 'warned')) {
+      return states.includes('passed') || states.includes('warned') ? 'passed' : 'skipped';
     }
     return states.includes('running') || states.includes('passed') ? 'running' : 'pending';
   }
 
-  verdictTone(verdict: UpgradeVerdict): 'good' | 'bad' | 'neutral' {
+  verdictTone(verdict: UpgradeVerdict): 'good' | 'bad' | 'neutral' | 'warn' {
+    if (verdict === 'tests_already_failing') return 'warn';
     if (GOOD_VERDICTS.includes(verdict)) return 'good';
     if (BAD_VERDICTS.includes(verdict)) return 'bad';
     return 'neutral';
