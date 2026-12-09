@@ -30,8 +30,10 @@ def test_upgrades_a_real_angular_16_app_to_17(tmp_path):
 
     report = run_upgrade(project, open_sandbox, current_major=16, target_major=17)
 
-    log = {s.name: s.log_tail for s in report.setup + report.hops[0].steps}
-    assert report.verdict == "upgraded", (report.message, log)
+    steps = report.setup + [s for hop in report.hops for s in hop.steps]
+    failed = next((s for s in steps if s.status == "failed"), None)
+    detail = f"{failed.name} step output:\n{failed.log_tail}" if failed else ""
+    assert report.verdict == "upgraded", f"{report.message}\n{detail}"
     assert report.reached_major == 17
     assert "package.json" in report.patch_files
     assert '"@angular/core": "~17' in report.patch or '"@angular/core": "^17' in report.patch

@@ -74,6 +74,14 @@ jobs:
         working-directory: python-analysis
       - name: Verify and upgrade real Angular projects inside the sandbox
         working-directory: python-analysis
-        run: pytest -q tests/test_sandbox_integration.py tests/test_upgrade_integration.py
+        run: |
+          set +e
+          pytest -q --tb=short tests/test_sandbox_integration.py tests/test_upgrade_integration.py 2>&1 | tee /tmp/pytest.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            # job logs need a login, annotations are public: surface the failure there
+            echo "::error title=Sandbox tests failed::$(tail -c 6000 /tmp/pytest.log | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}')"
+          fi
+          exit "$code"
         env:
           AUI_SANDBOX_INTEGRATION: "1"
