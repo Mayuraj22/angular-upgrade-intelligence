@@ -33,6 +33,9 @@
     @if (job.status === 'queued') {
       <p class="hint">{{ waitingText(job.ahead) }}</p>
     }
+    @if (job.status === 'running' && !job.report) {
+      <p class="hint">Preparing the sandbox: cloning the repo and starting a container&hellip;</p>
+    }
     @if (job.status === 'error') {
       <p class="error">{{ job.error }}</p>
     }

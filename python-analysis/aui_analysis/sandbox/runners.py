@@ -110,7 +110,10 @@ class DockerSandbox:
     def _docker(self, *args: str, timeout: int = 120) -> str:
         proc = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=timeout)
         if proc.returncode != 0:
-            raise SandboxError(f"docker {args[0]} failed: {proc.stderr.strip()[:300]}")
+            error = proc.stderr.strip()
+            if "docker API" in error or "Docker daemon" in error:
+                raise SandboxError("Docker isn't running on this server. Start Docker Desktop and try again.")
+            raise SandboxError(f"docker {args[0]} failed: {error[:300]}")
         return proc.stdout
 
     def _remove(self) -> None:

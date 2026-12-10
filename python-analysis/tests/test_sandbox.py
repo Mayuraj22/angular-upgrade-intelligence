@@ -167,6 +167,19 @@ def test_fix_needing_newer_angular_is_skipped_not_built(tmp_path):
     assert report.skipped[0]["reason"].startswith("needs Angular 17+")
 
 
+def test_docker_not_running_gives_a_plain_message(monkeypatch):
+    import subprocess
+
+    from aui_analysis.sandbox import runners
+
+    monkeypatch.setattr(runners.shutil, "which", lambda name: "docker")
+    stopped = subprocess.CompletedProcess([], 1, "", "failed to connect to the docker API at npipe:////./pipe/x")
+    monkeypatch.setattr(runners.subprocess, "run", lambda *a, **k: stopped)
+
+    with pytest.raises(runners.SandboxError, match="Docker isn't running on this server"):
+        runners.DockerSandbox(Path("."), "aui-sandbox:node16")
+
+
 def test_sandbox_image_matches_supported_node_version():
     assert sandbox_image(13) == "aui-sandbox:node16"
     assert sandbox_image(16) == "aui-sandbox:node18"
