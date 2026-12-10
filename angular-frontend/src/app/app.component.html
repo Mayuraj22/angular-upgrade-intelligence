@@ -1,53 +1,41 @@
 <main class="page">
   <header class="hero">
     <h1>Angular Upgrade Intelligence</h1>
-    <p class="subtitle">
-      Point this at a public Angular repo (or upload a zip) and get a
-      risk-scored upgrade readiness report &mdash; deprecated APIs, breaking
-      changes, and dependency blockers, grounded with doc citations.
-    </p>
+    <p class="headline">Is your Angular app ready to upgrade?</p>
+    <p class="subtitle">Find what breaks, review the fixes, and prove them with a real build.</p>
   </header>
-
-  <div class="mode-toggle">
-    <button [class.active]="inputMode() === 'url'" (click)="inputMode.set('url')">
-      GitHub URL
-    </button>
-    <button [class.active]="inputMode() === 'zip'" (click)="inputMode.set('zip')">
-      Upload zip
-    </button>
-  </div>
 
   <form class="analyze-form" (ngSubmit)="runAnalysis()">
     @if (inputMode() === 'url') {
-      <label>
-        Repo URL
-        <input
-          type="text"
-          name="repoUrl"
-          placeholder="https://github.com/org/repo"
-          [ngModel]="repoUrl()"
-          (ngModelChange)="repoUrl.set($event)"
-        />
-      </label>
+      <input
+        class="repo-input"
+        type="text"
+        name="repoUrl"
+        aria-label="GitHub repository URL"
+        placeholder="https://github.com/org/repo"
+        [ngModel]="repoUrl()"
+        (ngModelChange)="repoUrl.set($event)"
+      />
     } @else {
-      <label>
-        Repo zip file
-        <input type="file" accept=".zip" (change)="onFileSelected($event)" />
-      </label>
+      <input
+        class="repo-input"
+        type="file"
+        accept=".zip"
+        aria-label="Repository zip file"
+        (change)="onFileSelected($event)"
+      />
     }
 
-    <label>
-      Target Angular version
-      <select
-        name="targetMajor"
-        [ngModel]="targetMajor()"
-        (ngModelChange)="targetMajor.set($event)"
-      >
-        @for (v of targetOptions; track v) {
-          <option [value]="v">v{{ v }}</option>
-        }
-      </select>
-    </label>
+    <select
+      name="targetMajor"
+      aria-label="Target Angular version"
+      [ngModel]="targetMajor()"
+      (ngModelChange)="targetMajor.set($event)"
+    >
+      @for (v of targetOptions; track v) {
+        <option [value]="v">Upgrade to v{{ v }}</option>
+      }
+    </select>
 
     <button type="submit" [disabled]="state() === 'loading'">
       @if (state() === 'loading') {
@@ -58,6 +46,15 @@
     </button>
   </form>
 
+  <div class="form-links">
+    <button type="button" class="link" (click)="toggleInputMode()">
+      {{ inputMode() === 'url' ? 'Upload a zip instead' : 'Use a GitHub URL instead' }}
+    </button>
+    <button type="button" class="link accent" [disabled]="state() === 'loading'" (click)="tryExample()">
+      &#9656; Try an example repo
+    </button>
+  </div>
+
   @if (state() === 'loading') {
     <p class="progress-text">{{ progressMessage() }}</p>
   }
@@ -66,58 +63,75 @@
     <p class="error-banner">{{ errorMessage() }}</p>
   }
 
-  @if (state() === 'success' && result()) {
-    <nav class="tabs">
-      <button [class.active]="activeTab() === 'report'" (click)="activeTab.set('report')">
-        Readiness Report
-      </button>
-      <button [class.active]="activeTab() === 'roadmap'" (click)="activeTab.set('roadmap')">
-        Roadmap ({{ result()!.roadmap.length }})
-      </button>
-      <button [class.active]="activeTab() === 'diffs'" (click)="activeTab.set('diffs')">
-        Diff Review ({{ result()!.diffs.length }})
-      </button>
-      <button [class.active]="activeTab() === 'upgrade'" (click)="activeTab.set('upgrade')">
-        Upgrade run
-      </button>
-    </nav>
+  @if (state() !== 'success') {
+    <ol class="how">
+      <li><strong>1. Analyze</strong><span>Risk, blockers and a roadmap</span></li>
+      <li><strong>2. Review fixes</strong><span>Accept or reject each change</span></li>
+      <li><strong>3. Run the upgrade</strong><span>A real build and a patch</span></li>
+    </ol>
+  }
+
+  @if (state() === 'success' && result(); as r) {
+    <section class="result-head">
+      <div class="result-title">
+        <div>
+          <p class="repo-name">{{ repoName() }}</p>
+          <p class="muted">Angular {{ r.current_major }} &rarr; {{ r.target_major }}</p>
+        </div>
+        <span [class]="'risk-pill level-' + r.risk.level">Risk {{ r.risk.score }} &middot; {{ r.risk.level }}</span>
+      </div>
+
+      @if (r.roadmap[0]; as first) {
+        <button type="button" class="start-here" (click)="activeTab.set('roadmap')">
+          Start here: {{ first.title }}
+        </button>
+      }
+
+      <nav class="steps-rail" aria-label="Report sections">
+        <button [class.active]="activeTab() === 'report'" (click)="activeTab.set('report')">Report</button>
+        <span class="sep" aria-hidden="true">&rsaquo;</span>
+        <button [class.active]="activeTab() === 'roadmap'" (click)="activeTab.set('roadmap')">
+          Roadmap <span class="count">{{ r.roadmap.length }}</span>
+        </button>
+        <span class="sep" aria-hidden="true">&rsaquo;</span>
+        <button [class.active]="activeTab() === 'diffs'" (click)="activeTab.set('diffs')">
+          Fixes <span class="count">{{ r.diffs.length }}</span>
+        </button>
+        <span class="sep" aria-hidden="true">&rsaquo;</span>
+        <button [class.active]="activeTab() === 'upgrade'" (click)="activeTab.set('upgrade')">Upgrade run</button>
+      </nav>
+    </section>
 
     @switch (activeTab()) {
       @case ('report') {
-        <app-readiness-report [result]="result()!" />
+        <app-readiness-report [result]="r" />
       }
       @case ('roadmap') {
-        <app-roadmap [steps]="result()!.roadmap" />
+        <app-roadmap [steps]="r.roadmap" />
       }
       @case ('diffs') {
-        <app-diff-review
-          [diffs]="result()!.diffs"
-          [repoUrl]="resultRepoUrl()"
-          [targetMajor]="result()!.target_major"
-        />
+        <app-diff-review [diffs]="r.diffs" [repoUrl]="resultRepoUrl()" [targetMajor]="r.target_major" />
       }
       @case ('upgrade') {
-        <app-upgrade-run
-          [repoUrl]="resultRepoUrl()"
-          [currentMajor]="result()!.current_major"
-          [targetMajor]="result()!.target_major"
-        />
+        <app-upgrade-run [repoUrl]="resultRepoUrl()" [currentMajor]="r.current_major" [targetMajor]="r.target_major" />
       }
     }
   }
 
-  @if (history().length) {
+  @if (recentRepos().length) {
     <section class="history">
-      <h3>Recent analyses</h3>
+      <h3>Recent</h3>
       <ul>
-        @for (entry of history(); track entry.id) {
-          <li>
-            <button class="history-item" (click)="viewHistoryEntry(entry)">
-              <span class="history-label">{{ entry.label }}</span>
-              <span class="history-meta">
-                v{{ entry.targetMajor }} &middot; score {{ entry.score }} ({{ entry.level }})
-              </span>
-            </button>
+        @for (repo of recentRepos(); track repo.label) {
+          <li class="history-row">
+            <span class="history-label" [title]="repo.label">{{ repo.name }}</span>
+            <span class="history-runs">
+              @for (e of repo.entries; track e.id) {
+                <button type="button" [class]="'run-pill level-' + e.level" (click)="viewHistoryEntry(e)">
+                  v{{ e.targetMajor }} &middot; {{ e.score }} {{ e.level }}
+                </button>
+              }
+            </span>
           </li>
         }
       </ul>

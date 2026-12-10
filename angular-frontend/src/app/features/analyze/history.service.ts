@@ -45,7 +45,9 @@ export class HistoryService {
       timestamp: Date.now(),
       result,
     };
-    const next = [entry, ...this.entries()].slice(0, MAX_ENTRIES);
+    // A newer analysis of the same repo and target replaces the older one.
+    const others = this.entries().filter((e) => e.label !== label || e.targetMajor !== targetMajor);
+    const next = [entry, ...others].slice(0, MAX_ENTRIES);
     this.entries.set(next);
     this.persist(next);
   }

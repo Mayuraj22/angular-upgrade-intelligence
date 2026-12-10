@@ -143,6 +143,49 @@ export class UpgradeRunComponent implements OnInit {
     return states.includes('running') || states.includes('passed') ? 'running' : 'pending';
   }
 
+  // One node per Angular version: where the run has got to, at a glance.
+  timeline(report: UpgradeReport): { major: number; status: StepView }[] {
+    const setup = report.setup.map((s) => this.stepStatus(report, s));
+    let start: StepView = 'pending';
+    if (setup.includes('failed')) start = 'failed';
+    else if (setup.includes('running')) start = 'running';
+    else if (setup.some((s) => s === 'passed' || s === 'warned')) start = 'passed';
+    return [
+      { major: report.start_major, status: start },
+      ...report.hops.map((hop) => ({ major: hop.to_major, status: this.hopStatus(report, hop) })),
+    ];
+  }
+
+  elapsed(report: UpgradeReport): string {
+    const steps = [...report.setup, ...report.hops.flatMap((hop) => hop.steps)];
+    const text = this.duration(steps.reduce((sum, step) => sum + step.seconds, 0));
+    return report.verdict ? `Took ${text}` : `${text} so far`;
+  }
+
+  duration(seconds: number): string {
+    const s = Math.round(seconds);
+    return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+  }
+
+  hopSeconds(hop: UpgradeHop): number {
+    return Math.round(hop.steps.reduce((sum, step) => sum + step.seconds, 0));
+  }
+
+  // Only the hop that is running or failed is open by default; the rest fold away.
+  private toggled = signal<Record<number, boolean>>({});
+
+  isOpen(report: UpgradeReport, hop: UpgradeHop): boolean {
+    const chosen = this.toggled()[hop.to_major];
+    if (chosen !== undefined) return chosen;
+    const status = this.hopStatus(report, hop);
+    return status === 'running' || status === 'failed';
+  }
+
+  toggle(report: UpgradeReport, hop: UpgradeHop): void {
+    const open = this.isOpen(report, hop);
+    this.toggled.update((t) => ({ ...t, [hop.to_major]: !open }));
+  }
+
   verdictTone(verdict: UpgradeVerdict): 'good' | 'bad' | 'neutral' | 'warn' {
     if (verdict === 'tests_already_failing') return 'warn';
     if (GOOD_VERDICTS.includes(verdict)) return 'good';

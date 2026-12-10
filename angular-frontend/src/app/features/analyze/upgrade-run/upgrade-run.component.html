@@ -37,6 +37,16 @@
       <p class="error">{{ job.error }}</p>
     }
     @if (job.report; as report) {
+      <div class="timeline" aria-label="Upgrade progress by Angular version">
+        @for (node of timeline(report); track node.major) {
+          @if (!$first) {
+            <span [class]="'line line-' + node.status"></span>
+          }
+          <span [class]="'node node-' + node.status" [title]="'Angular ' + node.major">{{ node.major }}</span>
+        }
+      </div>
+      <p class="hint">{{ elapsed(report) }}</p>
+
       <ol class="steps">
         @for (step of report.setup; track step.name) {
           <li [class]="'step-' + stepStatus(report, step)">
@@ -57,10 +67,22 @@
 
       @for (hop of report.hops; track hop.to_major) {
         <div class="hop" [class]="'hop-' + hopStatus(report, hop)">
-          <div class="hop-title">
+          <button
+            type="button"
+            class="hop-title"
+            [attr.aria-expanded]="isOpen(report, hop)"
+            (click)="toggle(report, hop)"
+          >
             <span class="icon">{{ statusIcons[hopStatus(report, hop)] }}</span>
             Angular {{ hop.from_major }} &rarr; {{ hop.to_major }}
-          </div>
+            <span class="hop-meta">
+              @if (hopSeconds(hop)) {
+                {{ duration(hopSeconds(hop)) }}
+              }
+              <span aria-hidden="true">{{ isOpen(report, hop) ? '&#9662;' : '&#9656;' }}</span>
+            </span>
+          </button>
+          @if (isOpen(report, hop)) {
           <ol class="steps">
             @for (step of hop.steps; track step.name) {
               <li [class]="'step-' + stepStatus(report, step)">
@@ -78,6 +100,7 @@
               }
             }
           </ol>
+          }
         </div>
       }
 

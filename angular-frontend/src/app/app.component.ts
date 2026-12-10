@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AnalysisService } from './features/analyze/analysis.service';
 import { AnalysisResult } from './features/analyze/analyze.models';
@@ -11,6 +11,12 @@ import { UpgradeRunComponent } from './features/analyze/upgrade-run/upgrade-run.
 type LoadState = 'idle' | 'loading' | 'error' | 'success';
 type Tab = 'report' | 'roadmap' | 'diffs' | 'upgrade';
 type InputMode = 'url' | 'zip';
+
+const EXAMPLE_REPO = 'https://github.com/bezkoder/angular-13-crud-example';
+
+function shortRepoName(label: string): string {
+  return label.replace(/^https:\/\/github\.com\//, '');
+}
 
 const PROGRESS_MESSAGES = [
   'Fetching repository…',
@@ -32,7 +38,7 @@ export class AppComponent {
   private historyService = inject(HistoryService);
 
   inputMode = signal<InputMode>('url');
-  repoUrl = signal('https://github.com/bezkoder/angular-13-crud-example');
+  repoUrl = signal('');
   selectedFile = signal<File | null>(null);
   targetMajor = signal(18);
 
@@ -44,11 +50,41 @@ export class AppComponent {
   activeTab = signal<Tab>('report');
   progressMessage = signal(PROGRESS_MESSAGES[0]);
 
+  // What the current result was made from: a repo URL or a zip file name.
+  resultLabel = signal<string | null>(null);
+  repoName = computed(() => shortRepoName(this.resultLabel() ?? ''));
+
   history = this.historyService.entries;
+
+  // One row per repo, with its latest analysis for each target version.
+  recentRepos = computed(() => {
+    const byRepo = new Map<string, HistoryEntry[]>();
+    for (const entry of this.history()) {
+      const entries = byRepo.get(entry.label) ?? [];
+      if (!entries.some((e) => e.targetMajor === entry.targetMajor)) entries.push(entry);
+      byRepo.set(entry.label, entries);
+    }
+    return [...byRepo].map(([label, entries]) => ({
+      label,
+      name: shortRepoName(label),
+      entries: entries.sort((a, b) => b.targetMajor - a.targetMajor),
+    }));
+  });
 
   readonly targetOptions = [14, 15, 16, 17, 18, 19, 20];
 
   private progressTimer?: ReturnType<typeof setInterval>;
+
+  toggleInputMode(): void {
+    this.inputMode.set(this.inputMode() === 'url' ? 'zip' : 'url');
+  }
+
+  tryExample(): void {
+    this.inputMode.set('url');
+    this.repoUrl.set(EXAMPLE_REPO);
+    this.targetMajor.set(18);
+    this.runAnalysis();
+  }
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -78,6 +114,7 @@ export class AppComponent {
       next: (res) => {
         this.result.set(res.result);
         this.resultRepoUrl.set(mode === 'url' ? label : null);
+        this.resultLabel.set(label);
         this.state.set('success');
         this.stopProgressCycle();
         this.historyService.add(label, target, res.result);
@@ -94,7 +131,14 @@ export class AppComponent {
 
   viewHistoryEntry(entry: HistoryEntry): void {
     this.result.set(entry.result);
-    this.resultRepoUrl.set(entry.label.startsWith('https://github.com/') ? entry.label : null);
+    const isRepoUrl = entry.label.startsWith('https://github.com/');
+    this.resultRepoUrl.set(isRepoUrl ? entry.label : null);
+    this.resultLabel.set(entry.label);
+    if (isRepoUrl) {
+      this.inputMode.set('url');
+      this.repoUrl.set(entry.label);
+    }
+    this.targetMajor.set(entry.targetMajor);
     this.state.set('success');
     this.activeTab.set('report');
   }
