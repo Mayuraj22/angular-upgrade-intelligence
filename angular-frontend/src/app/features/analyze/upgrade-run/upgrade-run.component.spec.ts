@@ -51,6 +51,13 @@ describe('UpgradeRunComponent', () => {
     expect(localStorage.getItem(KEY)).toBe('job2');
   }));
 
+  it('writes every duration the same way', () => {
+    const component = TestBed.createComponent(UpgradeRunComponent).componentInstance;
+    expect(component.duration(27.5)).toBe('28s');
+    expect(component.duration(60.7)).toBe('1m 1s');
+    expect(component.duration(141.3)).toBe('2m 21s');
+  });
+
   it('says how many runs are ahead while waiting', () => {
     const component = TestBed.createComponent(UpgradeRunComponent).componentInstance;
     expect(component.waitingText(0)).toBe('Waiting for a free sandbox…');

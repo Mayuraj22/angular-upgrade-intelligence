@@ -56,7 +56,7 @@
             <span class="icon">{{ statusIcons[stepStatus(report, step)] }}</span>
             <span>{{ stepLabel(report, step) }}</span>
             @if (step.seconds) {
-              <span class="time">{{ step.seconds }}s</span>
+              <span class="time">{{ duration(step.seconds) }}</span>
             }
           </li>
           @if (step.status === 'failed' && step.log_tail) {
@@ -92,7 +92,7 @@
                 <span class="icon">{{ statusIcons[stepStatus(report, step)] }}</span>
                 <span>{{ stepLabel(report, step) }}</span>
                 @if (step.seconds) {
-                  <span class="time">{{ step.seconds }}s</span>
+                  <span class="time">{{ duration(step.seconds) }}</span>
                 }
               </li>
               @if (step.status === 'failed' && step.log_tail) {
