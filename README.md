@@ -15,13 +15,16 @@ Upgrade assistant for old Angular apps (13/14 → current). Point it at a repo a
 
 ## Screenshots
 
-Analyzing a real Angular 13 app ([bezkoder/angular-13-crud-example](https://github.com/bezkoder/angular-13-crud-example)) against Angular 18:
+A real Angular 13 app ([bezkoder/angular-13-crud-example](https://github.com/bezkoder/angular-13-crud-example)):
 
 | | |
 |---|---|
-| **1. Paste a public repo URL** and pick a target version<br>![Start page](docs/screenshots/01-start.png) | **2. Live progress** while it clones and scans<br>![Analyzing](docs/screenshots/02-analyzing.png) |
-| **3. Readiness report**: risk score 66 (high), a TypeScript blocker, 11 deprecated usages<br>![Readiness report](docs/screenshots/03-readiness-report.png) | **4. Roadmap**: blockers first, with effort and the schematic to run<br>![Roadmap](docs/screenshots/04-roadmap.png) |
-| **5. Diff review**: `*ngIf` → `@if`, accept or reject each change<br>![Diff review](docs/screenshots/05-diff-review.png) | **6. "Why is this risky?"**: answer grounded in the official docs, with its source<br>![Explanation](docs/screenshots/06-explanation.png) |
+| **1. Paste a public repo URL** and pick a target version. Recent analyses are grouped per repo<br>![Start page](docs/screenshots/01-start.png) | **2. Readiness report**: risk, where to start, and the steps to follow<br>![Readiness report](docs/screenshots/02-report.png) |
+| **3. Fixes**: `*ngIf` → `@if` as a reviewable diff, then verify the accepted ones in a sandbox<br>![Fixes](docs/screenshots/03-fixes.png) | **4. "Why is this risky?"**: an answer grounded in the official docs, with its source<br>![Explanation](docs/screenshots/04-explanation.png) |
+
+**5. Upgrade run**: the real `ng update` and build, one Angular version at a time, inside Docker. Tests that already failed before the upgrade are flagged as a warning, not blamed on it.
+
+![Upgrade run](docs/screenshots/05-upgrade-run.png)
 
 ## How it works
 
